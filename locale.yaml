@@ -1,0 +1,24 @@
+plugin_translations:
+    # Translations for the plugin specially for the web interface
+    'GoodWe Items':        {'de': '=', 'en': '='}
+    'Items':               {'de': 'Items', 'en': 'Items'}
+    'Wert':                {'de': 'Wert', 'en': 'Value'}
+    'Einheit':             {'de': 'Einheit', 'en': 'Unit'}
+    'Register':            {'de': 'Register', 'en': 'Register'}
+    'Name':                {'de': 'Name', 'en': 'Name'}
+    'Kategorie':           {'de': 'Kategorie', 'en': 'Category'}
+    'Adresse':             {'de': 'Adresse', 'en': 'Address'}
+    'Skalierung':          {'de': 'Skalierung', 'en': 'Scale'}
+    'Rohwert':             {'de': 'Rohwert', 'en': 'Raw value'}
+    'Schreibbar':          {'de': 'Schreibbar', 'en': 'Writable'}
+    'Lesen':               {'de': 'Lesen', 'en': 'Read'}
+    'Schreiben':           {'de': 'Schreiben', 'en': 'Write'}
+    'Alle Register':       {'de': 'Alle Register', 'en': 'All registers'}
+    'Geraet':              {'de': 'Gerät', 'en': 'Device'}
+    'Verbunden':           {'de': 'Verbunden', 'en': 'Connected'}
+    'Letzte Aktualisierung': {'de': 'Letzte Aktualisierung', 'en': 'Last update'}
+    'Letzter Fehler':      {'de': 'Letzter Fehler', 'en': 'Last error'}
+    'Anzahl Items':        {'de': 'Anzahl Items', 'en': 'Item count'}
+    'Anzahl Register':     {'de': 'Anzahl Register', 'en': 'Register count'}
+    'Abfrageintervall':    {'de': 'Abfrageintervall', 'en': 'Poll cycle'}
+    'Neustart':            {'de': 'Neustart', 'en': 'Restart'}

@@ -1,0 +1,735 @@
+null_values:
+  U16: 65535
+  S16: -32768
+  U32: 4294967295
+  S32: -2147483648
+  U64: 18446744073709551615
+enums:
+  onoff:
+    0: 'off'
+    1: 'on'
+  ems_dispatch:
+    0: normal
+    1: min_power
+  charge_mode:
+    0: fast
+    1: pv
+    2: pv_battery
+  reservation_status:
+    0: 'off'
+    1: once
+    2: permanent
+  status:
+    0: idle_no_plug
+    1: idle_plugged
+    2: handshaking
+    3: charging
+    4: charging_completed
+    5: abnormal_alarm
+    6: scheduled_start
+    7: maintenance
+    8: start_failed
+    9: upgrading
+    10: interrupted
+  switch:
+    1: stop
+    2: start
+  power_spec:
+    0: 7kW
+    1: 11kW
+    2: 22kW
+  pile_type:
+    0: three_phase
+    1: single_phase
+  project_type:
+    0: DC
+    1: DC
+    2: AC
+  car_connection:
+    0: disconnected
+    1: half_connected
+    2: connected
+  start_mode:
+    0: auth_card
+    1: backend
+    2: local_admin
+    3: vin
+    4: wallet_card
+    5: plug_and_charge
+    6: reservation
+    7: bluetooth_app
+  strategy:
+    0: auto_full
+    1: by_time
+    2: by_amount
+    3: by_energy
+  appointment:
+    0: none
+    1: valid
+  cp_state:
+    0: no_voltage
+    1: 12V
+    2: 9V
+    3: 6V
+    4: 3V
+  upgrade_state:
+    0: none
+    1: download_done
+    2: download_failed
+    3: upgrade_ok
+    4: upgrade_failed
+    7: upgrading
+bitfields:
+  comm_status:
+  - wifi_router
+  - iot_cloud
+  - inverter
+  - mid_meter
+  - gw_meter
+  - ems
+  power_source:
+  - grid
+  - pv
+  - battery
+  fault_01:
+  - emergency_stop
+  - overvoltage
+  - overcurrent
+  - undervoltage
+  - connector_fault
+  - s2_disconnected
+  - ambient_overtemp
+  - gun_overtemp
+  fault_02:
+  - door_access
+  - grounding
+  - handshake_timeout
+  - rf_card_comm
+  - display_comm
+  - meter_ic_comm
+  - output_relay
+  - gun_lock
+  fault_03:
+  - output_short_circuit
+  - leakage_current
+  - pause_over_10min
+  - meter_reading_abnormal
+  - offline_on_pv_battery_start
+  - insufficient_power_on_pv_battery_start
+  warn_05:
+  - gun_overtemp_warn
+  - grounding_warn
+  - handshake_timeout_warn
+  - rf_card_comm_warn
+  - display_comm_warn
+  - meter_ic_comm_warn
+  - charge_stop_warn
+  - meter_reading_abnormal_warn
+  warn_06:
+  - ambient_overtemp_warn
+  hw_fault_07:
+  - external_flash
+  - eeprom
+  - leak_detection_device
+  - input_power_abnormal
+  - sn_not_registered
+  - factory_params_abnormal
+  - illegal_firmware
+blocks:
+- start: 10000
+  count: 20
+  required: true
+- start: 10020
+  count: 20
+- start: 10040
+  count: 20
+  required: true
+- start: 10061
+  count: 19
+  required: true
+- start: 10084
+  count: 25
+- start: 10157
+  count: 20
+  quiet: true
+- start: 10592
+  count: 2
+  quiet: true
+registers:
+  fault_01:
+    addr: 10001
+    type: U16
+    bits: fault_01
+    group: faults
+    read_cycle: 5s
+  fault_02:
+    addr: 10002
+    type: U16
+    bits: fault_02
+    group: faults
+    read_cycle: 5s
+  fault_03:
+    addr: 10003
+    type: U16
+    bits: fault_03
+    group: faults
+    read_cycle: 5s
+  fault_04:
+    addr: 10004
+    type: U16
+    bits: []
+    group: faults
+    note: reserved
+    read_cycle: 5s
+  warn_05:
+    addr: 10005
+    type: U16
+    bits: warn_05
+    group: faults
+    read_cycle: 5s
+  warn_06:
+    addr: 10006
+    type: U16
+    bits: warn_06
+    group: faults
+    read_cycle: 5s
+  hw_fault_07:
+    addr: 10007
+    type: U16
+    bits: hw_fault_07
+    group: faults
+    read_cycle: 5s
+  hw_fault_08:
+    addr: 10008
+    type: U16
+    bits: []
+    group: faults
+    note: reserved
+    read_cycle: 5s
+  voltage_l1:
+    addr: 10009
+    type: U16
+    scale: 10
+    unit: V
+    group: measure
+    read_cycle: 5s
+  voltage_l2:
+    addr: 10010
+    type: U16
+    scale: 10
+    unit: V
+    group: measure
+    read_cycle: 5s
+  voltage_l3:
+    addr: 10011
+    type: U16
+    scale: 10
+    unit: V
+    group: measure
+    read_cycle: 5s
+  current_l1:
+    addr: 10012
+    type: U16
+    scale: 10
+    unit: A
+    group: measure
+    read_cycle: 5s
+  current_l2:
+    addr: 10013
+    type: U16
+    scale: 10
+    unit: A
+    group: measure
+    read_cycle: 5s
+  current_l3:
+    addr: 10014
+    type: U16
+    scale: 10
+    unit: A
+    group: measure
+    read_cycle: 5s
+  charging_power:
+    addr: 10015
+    type: U16
+    scale: 10
+    unit: kW
+    group: measure
+    read_cycle: 5s
+  session_energy:
+    addr: 10016
+    type: U16
+    scale: 10
+    unit: kWh
+    group: measure
+    read_cycle: 30s
+  charge_amount:
+    addr: 10061
+    type: U32
+    scale: 100
+    group: measure
+    note: nur im Betreibermodus verfügbar
+    read_cycle: 30s
+  charge_duration:
+    addr: 10063
+    type: U32
+    unit: s
+    group: measure
+    note: nur gültig beim Laden (sonst wird 0 ausgegeben)
+    read_cycle: 30s
+  status:
+    addr: 10017
+    type: U16
+    enum: status
+    group: status
+    read_cycle: 5s
+  comm_status:
+    addr: 10018
+    type: U16
+    bits: comm_status
+    group: status
+    read_cycle: 5s
+  car_connection:
+    addr: 10075
+    type: U16
+    enum: car_connection
+    group: status
+    read_cycle: 5s
+  start_mode:
+    addr: 10076
+    type: U16
+    enum: start_mode
+    group: status
+    read_cycle: 5s
+  charging_strategy:
+    addr: 10077
+    type: U16
+    enum: strategy
+    group: status
+    read_cycle: 5s
+  charging_strategy_param:
+    addr: 10078
+    type: U16
+    group: status
+    read_cycle: 5s
+  appointment_valid:
+    addr: 10079
+    type: U16
+    enum: appointment
+    group: status
+    read_cycle: 5s
+  cp_state:
+    addr: 10084
+    type: U16
+    enum: cp_state
+    group: status
+    read_cycle: 5s
+  power_source:
+    addr: 10108
+    type: U16
+    bits: power_source
+    group: status
+    read_cycle: 5s
+  energy_total:
+    addr: 10065
+    type: U32
+    scale: 10
+    unit: kWh
+    group: energy
+    read_cycle: 30s
+  green_energy:
+    addr: 10103
+    type: U32
+    scale: 10
+    unit: kWh
+    group: energy
+    read_cycle: 30s
+  grid_energy:
+    addr: 10105
+    type: U32
+    scale: 10
+    unit: kWh
+    group: energy
+    read_cycle: 30s
+  ems_dispatch:
+    addr: 10000
+    type: U16
+    access: RW
+    enum: ems_dispatch
+    range:
+    - 0
+    - 1
+    group: config
+    desc: 'min_power: Wallbox auf Minimalleistung herunterregeln'
+    read_cycle: if_needed
+  plug_charge:
+    addr: 10019
+    type: U16
+    access: RW
+    enum: onoff
+    group: config
+    desc: Plug & Charge
+    read_cycle: if_needed
+  phase_switch:
+    addr: 10023
+    type: U16
+    access: RW
+    enum: onoff
+    group: config
+    desc: Einphasen-Umschaltung (nur 11/22 kW)
+    read_cycle: if_needed
+  maintain_min_power:
+    addr: 10024
+    type: U16
+    access: RW
+    enum: onoff
+    group: config
+    read_cycle: if_needed
+  dynamic_load:
+    addr: 10025
+    type: U16
+    access: RW
+    enum: onoff
+    group: config
+    desc: Dynamisches Lastmanagement
+    read_cycle: if_needed
+  breaker_current:
+    addr: 10026
+    type: U16
+    access: RW
+    unit: A
+    range:
+    - 6
+    - 32
+    group: config
+    note: Doc-Bereich [0,2000]; hier zur Sicherheit auf 6-32 A begrenzt
+    read_cycle: if_needed
+  max_capacity:
+    addr: 10027
+    type: U16
+    access: RW
+    scale: 10
+    unit: kWh
+    range:
+    - 0
+    - 2000
+    group: config
+    read_cycle: if_needed
+  min_capacity:
+    addr: 10028
+    type: U16
+    access: RW
+    scale: 10
+    unit: kWh
+    range:
+    - 0
+    - 2000
+    group: config
+    read_cycle: if_needed
+  max_power:
+    addr: 10029
+    type: U16
+    access: RW
+    scale: 10
+    unit: kW
+    range:
+    - 14
+    - 220
+    limit: model_power
+    group: config
+    note: '7 kW 1-ph: 1.4-7; 11 kW: 4.2-11; 22 kW: 4.2-22'
+    read_cycle: if_needed
+  battery_discharge_soc:
+    addr: 10030
+    type: U16
+    access: RW
+    unit: '%'
+    range:
+    - 0
+    - 100
+    group: config
+    note: Liegt der Wert über dem Batterie-SOC, entlädt die Batterie nicht in die Wallbox
+    read_cycle: if_needed
+  completion_time:
+    addr: 10031
+    type: U16
+    access: RW
+    unit: h
+    range:
+    - 0
+    - 10
+    group: config
+    desc: Mindestzeit bis zum Erreichen der Mindestlademenge
+    read_cycle: if_needed
+  charge_mode:
+    addr: 10032
+    type: U16
+    access: RW
+    enum: charge_mode
+    range:
+    - 0
+    - 2
+    group: config
+    read_cycle: if_needed
+  grid_limit:
+    addr: 10039
+    type: U16
+    access: RW
+    scale: 10
+    unit: kW
+    range:
+    - 14
+    - 220
+    limit: model_power
+    group: config
+    desc: Bezugsleistungsgrenze (Grid Power Limit)
+    read_cycle: if_needed
+  charging_switch:
+    addr: 10060
+    type: U16
+    access: RW
+    enum: switch
+    no_read: true
+    group: control
+    note: write-only! Lesen stoppt laufende Ladevorgänge
+    read_cycle: if_needed
+  transparent_mode:
+    addr: 10157
+    type: U16
+    access: RW
+    enum: onoff
+    protected: true
+    group: config
+    note: on = keine IOT-Cloud-Kommunikation, nur Gateway
+    read_cycle: if_needed
+  reservation_status:
+    addr: 10020
+    type: U16
+    access: RW
+    enum: reservation_status
+    range:
+    - 0
+    - 2
+    group: reservation
+    read_cycle: if_needed
+  reservation_start_time:
+    addr: 10021
+    type: HHMM
+    access: RW
+    group: reservation
+    note: 0xFFFF = nicht gesetzt
+    read_cycle: if_needed
+  reservation_duration:
+    addr: 10022
+    type: U16
+    access: RW
+    unit: min
+    group: reservation
+    read_cycle: if_needed
+  res_charge_mode:
+    addr: 10033
+    type: U16
+    access: RW
+    enum: charge_mode
+    range:
+    - 0
+    - 2
+    group: reservation
+    read_cycle: if_needed
+  res_max_capacity:
+    addr: 10034
+    type: U16
+    access: RW
+    scale: 10
+    unit: kWh
+    range:
+    - 0
+    - 2000
+    group: reservation
+    read_cycle: if_needed
+  res_min_capacity:
+    addr: 10035
+    type: U16
+    access: RW
+    scale: 10
+    unit: kWh
+    range:
+    - 0
+    - 2000
+    group: reservation
+    read_cycle: if_needed
+  res_max_power:
+    addr: 10036
+    type: U16
+    access: RW
+    scale: 10
+    unit: kW
+    range:
+    - 14
+    - 220
+    limit: model_power
+    group: reservation
+    read_cycle: if_needed
+  res_battery_discharge_soc:
+    addr: 10037
+    type: U16
+    access: RW
+    unit: '%'
+    range:
+    - 0
+    - 100
+    group: reservation
+    read_cycle: if_needed
+  res_completion_time:
+    addr: 10038
+    type: U16
+    access: RW
+    unit: h
+    range:
+    - 0
+    - 10
+    group: reservation
+    read_cycle: if_needed
+  sn:
+    addr: 10040
+    len: 8
+    type: STR
+    group: info
+    read_cycle: once
+  sw_version:
+    addr: 10048
+    len: 2
+    type: STR
+    group: info
+    read_cycle: once
+  svn_version:
+    addr: 10050
+    type: U16
+    group: info
+    read_cycle: once
+  wifi_ble_version:
+    addr: 10051
+    len: 5
+    type: STR
+    group: info
+    read_cycle: once
+  hw_version:
+    addr: 10056
+    len: 2
+    type: STR
+    group: info
+    read_cycle: once
+  power_spec:
+    addr: 10058
+    type: U16
+    enum: power_spec
+    group: info
+    read_cycle: once
+  pile_type:
+    addr: 10059
+    type: U16
+    enum: pile_type
+    group: info
+    read_cycle: once
+  project_type:
+    addr: 10107
+    type: U16
+    enum: project_type
+    group: info
+    read_cycle: once
+  sems_account:
+    addr: 10085
+    len: 18
+    type: STR
+    group: info
+    read_cycle: once
+  safety_version:
+    addr: 10592
+    len: 2
+    type: STR
+    group: info
+    note: ASCII, z. B. '1013' = 1.0.13
+    read_cycle: once
+  pile_time:
+    addr: 10067
+    type: TIME
+    group: clock
+    note: Jahrhundert 20xx angenommen
+    read_cycle: 30s
+  set_pile_time:
+    addr: 10071
+    type: TIME
+    access: RW
+    group: clock
+    note: Schreiben (mehrere Register) von diesem Skript nicht unterstützt
+    read_cycle: if_needed
+  record_start_time:
+    addr: 10158
+    type: TIME
+    group: record
+    read_cycle: if_needed
+  record_end_time:
+    addr: 10162
+    type: TIME
+    group: record
+    read_cycle: if_needed
+  record_duration:
+    addr: 10166
+    type: U32
+    unit: s
+    group: record
+    read_cycle: if_needed
+  record_end_reason:
+    addr: 10168
+    type: U32
+    group: record
+    note: 'Codes: Anhang 2 des Backend-Protokolls'
+    read_cycle: if_needed
+  record_meter_before:
+    addr: 10170
+    type: U32
+    scale: 100
+    unit: kWh
+    group: record
+    read_cycle: if_needed
+  record_meter_after:
+    addr: 10172
+    type: U32
+    scale: 100
+    unit: kWh
+    group: record
+    read_cycle: if_needed
+  record_index:
+    addr: 10174
+    type: U32
+    group: record
+    read_cycle: if_needed
+  record_energy_cleared:
+    addr: 10176
+    type: U16
+    group: record
+    read_cycle: if_needed
+  upgrade_state:
+    addr: 20097
+    type: U16
+    enum: upgrade_state
+    group: upgrade
+    read_cycle: 5s
+  upgrade_percent:
+    addr: 20098
+    type: U16
+    unit: '%'
+    group: upgrade
+    read_cycle: 5s
+  alarms_iot:
+    addr: 30000
+    len: 16
+    type: U16
+    group: alarms
+    note: 'Bedeutung: Anhang 1 des Backend-Protokolls'
+    read_cycle: 5s
+metadata:
+  polling_strategy: HEMS-derived conservative polling profile
+  polling_evidence: GoodWe AC EV Charger Gen2 Modbus protocol V1.0.11+ register roles; 30 s public reference implementation;
+    paced block reads to avoid charger overload
+  polling_note: Intervals are engineering-derived, not per-register manufacturer requirements. Read contiguous registers as
+    blocks and pace requests.

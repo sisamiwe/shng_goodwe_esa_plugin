@@ -1,0 +1,636 @@
+%YAML 1.1
+---
+
+# Metadata for the Smart-Plugin
+plugin:
+    type: interface                 # plugin type (gateway, interface, protocol, system, web)
+    description:
+        de: 'Lesen und Schreiben von Werten eines GoodWe ESA/Hybrid-EMS Wechselrichters per Modbus TCP'
+        en: 'Read and write data of a GoodWe ESA/Hybrid EMS inverter using Modbus TCP'
+    maintainer: wenzelm
+    tester:
+    keywords: goodwe, esa, hybrid, ems, modbus, inverter, photovoltaik
+    state: ready                    # change to ready when done with development
+    version: 0.9.0                  # Plugin version
+    sh_minversion: 1.12.0           # minimum shNG version to use this plugin
+    py_minversion: 3.12
+    multi_instance: true            # plugin supports multi instance
+    restartable: true
+    classname: GoodWeESA            # class containing the plugin
+    support: 'https://www.smarthomeNG.de'
+
+parameters:
+    pause_item:
+        type: str
+        default: ''
+        description:
+            de: 'Item, um die Ausführung des Plugins zu steuern'
+            en: 'item for controlling plugin execution'
+
+    host:
+        type: str
+        default: '192.168.0.1'
+        description:
+            de: 'IP-Adresse oder Hostname des Wechselrichters (Modbus TCP)'
+            en: 'IP address or hostname of the device (Modbus TCP)'
+
+    port:
+        type: int
+        default: 502
+        description:
+            de: 'TCP-Port des Modbus-Servers'
+            en: 'TCP port of the modbus server'
+
+    unit_id:
+        type: int
+        default: 247
+        description:
+            de: 'Modbus Unit-ID (Device-ID / Slave-ID) des Geraets'
+            en: 'Modbus unit id (device id / slave id) of the device'
+
+    device_type:
+        type: str
+        default: 'INVERTER'
+        valid_list:
+            - 'INVERTER'
+            - 'CHARGER'
+        description:
+            de: 'Gerätetyp - wählt die passende Registerdefinition (INVERTER=registers_inverter.yaml, CHARGER=registers_charger.yaml)'
+            en: 'Device type - selects the register definition (INVERTER=registers_inverter.yaml, CHARGER=registers_charger.yaml)'
+
+    timeout:
+        type: float
+        default: 3
+        description:
+            de: 'Timeout in Sekunden fuer Modbus-Anfragen'
+            en: 'Timeout in seconds for modbus requests'
+
+    poll_cycle:
+        type: int
+        default: 60
+        description:
+            de: 'Standard-Aktualisierungsintervall der Items in Sekunden (gilt fuer Items ohne goodwe_read_cycle). Zugleich Obergrenze des Bus-Lesezyklus: jedes Register spaetestens alle poll_cycle Sekunden gelesen - schneller, wenn ein gekoppeltes Item ein kuerzeres goodwe_read_cycle hat, nie schneller als der read_cycle des Registers.'
+            en: 'Default item update interval in seconds (used for items without goodwe_read_cycle). Also the upper bound of the bus read cycle: every register is read at most poll_cycle seconds apart - faster when a bound item has a shorter goodwe_read_cycle, never faster than the register read_cycle.'
+
+    read_all_at_init:
+        type: bool
+        default: false
+        description:
+            de: 'Beim Start einmal ALLE lesbaren Register lesen und alle Items befuellen; danach werden pro Bus-Poll nur die Bloecke der faelligen Items gelesen'
+            en: 'On startup read ALL readable registers once and fill every item; afterwards each bus poll reads only the blocks of the due items'
+
+    read_after_write_delay:
+        type: float
+        default: 2
+        description:
+            de: 'Verzoegerung in Sekunden bis zur Kontrolllesung nach einem Schreibvorgang'
+            en: 'Delay in seconds until the read back after a write operation'
+
+    reconnect_cycle:
+        type: int
+        default: 60
+        description:
+            de: 'Intervall in Sekunden fuer einen Reconnect-Versuch'
+            en: 'Interval in seconds for a reconnect attempt'
+
+    webif_pagelength:
+        type: int
+        default: 0
+        description:
+            de: 'Eintraege pro Seite in den WebIf-Tabellen; 0 = Auto (alle Eintraege ohne Pagination, Tabellenhoehe passt sich an)'
+            en: 'Entries per page in the webif tables; 0 = auto (all entries without pagination, table height adapts)'
+
+item_attributes:
+    goodwe_register:
+        type: str
+        description:
+            de: 'Name des Registers aus der Registerdefinition des gewaehlten device_type, z.B. pv_total_power'
+            en: 'Name of the register from the device_type definition, e.g. pv_total_power'
+
+    goodwe_write:
+        type: bool
+        default: false
+        description:
+            de: 'Aenderung des Items wird an den Wechselrichter geschrieben'
+            en: 'Changes to this item are written to the inverter'
+
+    goodwe_read_cycle:
+        type: int
+        default: 0
+        description:
+            de: 'Aktualisiert das Item nur alle X Sekunden (0 = poll_cycle). Das Register wird unabhaengig davon auf dem Bus mindestens alle poll_cycle Sekunden gelesen (und schneller, wenn ein Item ein kuerzeres goodwe_read_cycle fordert). Der effektive Item-Zyklus (gesetzt oder Default) wird nie unter den in der Registerdefinition angegebenen read_cycle gesenkt - bei einem gesetzten Wert mit Warnung, beim Default still (Debug).'
+            en: 'Update the item only every X seconds (0 = poll_cycle). Independently, the register is read on the bus at least every poll_cycle seconds (and faster when an item requests a shorter goodwe_read_cycle). The effective item interval (set or default) is never lowered below the read_cycle defined in the register definition - with a warning for an explicit value, silently (debug) for the default.'
+
+    goodwe_raw:
+        type: bool
+        default: false
+        description:
+            de: 'Liefert den numerischen Wert statt des Klartextes bei Enum-Register'
+            en: 'Delivers the numeric value instead of the text for enum registers'
+
+    goodwe_read_after_write:
+        type: bool
+        default: false
+        description:
+            de: 'Nach einem Schreibvorgang wird dieses Register nach read_after_write_delay einmal zurueckgelesen (nur bei goodwe_write=True wirksam)'
+            en: 'After a write the register is read back once (after read_after_write_delay) to verify it (only with goodwe_write=True)'
+
+item_structs:
+  power_flow:
+    energy_load_total:
+      name: Gesamtenergieverbrauch kWh
+      type: num
+      goodwe_register: energy_load_total
+      goodwe_read_cycle: 30
+      database: true
+
+    energy_load_day:
+      name: Tagesenergieverbrauch kWh
+      type: num
+      goodwe_register: energy_load_day
+      goodwe_read_cycle: 30 
+      database: true
+
+    pv_energy_total:
+      name: Gesamtenergieertrag PV kWh
+      type: num
+      goodwe_register: pv_energy_total
+      goodwe_read_cycle: 30
+      database: true
+
+    pv_energy_day:
+      name: Tagesenergieertrag PV kWh
+      type: num
+      goodwe_register: pv_energy_day
+      goodwe_read_cycle: 30
+
+    energy_sell_total:
+      name: Gesamtenergieexport kWh
+      type: num
+      goodwe_register: active_energy_sell_total
+      goodwe_read_cycle: 30
+      database: true
+
+    energy_sell_day:
+      name: Tagesenergieexport kWh
+      type: num
+      goodwe_register: energy_sell_day
+      goodwe_read_cycle: 60
+
+    energy_buy_total:
+      type: num
+      goodwe_register: active_energy_buy_total
+      goodwe_read_cycle: 60
+      database: true
+
+    energy_buy_day:
+      type: num
+      goodwe_register: energy_buy_day
+      goodwe_read_cycle: 30
+
+    energy_battery_charge_total:
+      name: Gesamtenergie Batterieladung kWh
+      type: num
+      goodwe_register: energy_battery_charge
+      goodwe_read_cycle: 30
+      database: true
+
+    energy_battery_charge_day:
+      name: Tagesenergie Batterieladung kWh
+      type: num
+      goodwe_register: energy_charge_day
+      goodwe_read_cycle: 30
+
+    energy_battery_discharge_total:
+      name: Gesamtenergie Batterieentladung kWh
+      type: num
+      goodwe_register: energy_battery_discharge
+      goodwe_read_cycle: 30
+      database: true
+
+    energy_battery_discharge_day:
+      name: Tagesenergie Batterieentladung kWh
+      type: num
+      goodwe_register: energy_discharge_day
+      goodwe_read_cycle: 30
+
+    self_sufficiency: 
+      name: Autarkiegrad %
+      type: num
+      eval: round((1 - (sh...energy_buy_total() or 0) / sh...energy_load_total()) * 100, 1) if sh...energy_load_total() else None
+      eval_trigger:
+       - ..energy_load_total
+       - ..energy_buy_total
+
+    self_consumption:
+      name: Eigenverbrauchsquote %
+      type: num
+      eval: round((sh...pv_energy_total() - (sh...energy_sell_total() or 0)) / sh...pv_energy_total() * 100, 1) if sh...pv_energy_total() else None
+      eval_trigger:
+       - ..pv_energy_total
+       - ..energy_sell_total
+
+  inverter:
+    systeminformation:
+      model:
+        type: str
+        goodwe_register: model_name
+        goodwe_read_cycle: 30
+
+      inverter_serial:
+        type: str
+        goodwe_register: inverter_sn
+        goodwe_read_cycle: 30
+
+      battery_serial:
+        type: str
+        goodwe_register: battery_sn
+        goodwe_read_cycle: 30
+
+      clock:
+        type: str
+        goodwe_register: inverter_clock
+        goodwe_read_cycle: 30
+
+      mode:
+        type: str
+        goodwe_register: work_mode
+        goodwe_read_cycle: 30
+
+      status:
+        type: str
+        goodwe_register: grid_mode
+        goodwe_read_cycle: 30
+
+      rate_power:
+        type: num
+        goodwe_register: rate_power
+        goodwe_read_cycle: 30
+
+      operation_hours_total:
+        name: Betriebsstunden Gesamt h
+        type: num
+        goodwe_register: operation_hours_total
+        goodwe_read_cycle: 30
+
+    ac_power:
+      total_inverter_power:
+        type: num
+        goodwe_register: total_inverter_power
+        goodwe_read_cycle: 5
+
+      ac_active_power:
+        type: num
+        goodwe_register: ac_active_power
+        goodwe_read_cycle: 5
+
+      ac_reactive_power:
+        type: num
+        goodwe_register: ac_reactive_power
+        goodwe_read_cycle: 5
+
+      ac_apparent_power:
+        type: num
+        goodwe_register: ac_apparent_power
+        goodwe_read_cycle: 5
+
+      meter_total_active_power:
+        type: num
+        goodwe_register: meter_total_active_power
+        goodwe_read_cycle: 5
+
+      meter_total_reactive_power:
+        type: num
+        goodwe_register: meter_total_reactive_power
+        goodwe_read_cycle: 5
+
+      meter_total_apparent_power:
+        type: num
+        goodwe_register: meter_total_apparent_power
+        goodwe_read_cycle: 5
+
+      meter_frequency:
+        type: num
+        goodwe_register: meter_frequency
+        goodwe_read_cycle: 30
+
+      total_load_power:
+        type: num
+        goodwe_register: total_load_power
+        goodwe_read_cycle: 5
+
+      total_back_up_load_power:
+        type: num
+        goodwe_register: total_back_up_load_power
+        goodwe_read_cycle: 5
+
+      inverter_voltage:
+        l1_phase_inverter_voltage:
+          type: num
+          goodwe_register: l1_phase_inverter_voltage
+          goodwe_read_cycle: 30
+
+        l2_phase_inverter_voltage:
+          type: num
+          goodwe_register: l2_phase_inverter_voltage
+          goodwe_read_cycle: 30
+
+        l3_phase_inverter_voltage:
+          type: num
+          goodwe_register: l3_phase_inverter_voltage
+          goodwe_read_cycle: 30
+
+      inverter_current:
+        l1_phase_inverter_current:
+          type: num
+          goodwe_register: l1_phase_inverter_current
+          goodwe_read_cycle: 30
+
+        l2_phase_inverter_current:
+          type: num
+          goodwe_register: l2_phase_inverter_current
+          goodwe_read_cycle: 30
+
+        l3_phase_inverter_current:
+          type: num
+          goodwe_register: l3_phase_inverter_current
+          goodwe_read_cycle: 30
+
+      inverter_frequency:
+        l1_phase_inverter_frequency:
+          type: num
+          goodwe_register: l1_phase_inverter_frequency
+          goodwe_read_cycle: 30
+
+        l2_phase_inverter_frequency:
+          type: num
+          goodwe_register: l2_phase_inverter_frequency
+          goodwe_read_cycle: 30
+
+        l3_phase_inverter_frequency:
+          type: num
+          goodwe_register: l3_phase_inverter_frequency
+          goodwe_read_cycle: 30
+
+      inverter_power:
+        l1_phase_inverter_power:
+          type: num
+          goodwe_register: l1_phase_inverter_power
+          goodwe_read_cycle: 30
+
+        l2_phase_inverter_power:
+          type: num
+          goodwe_register: l2_phase_inverter_power
+          goodwe_read_cycle: 30
+
+        l3_phase_inverter_power:
+          type: num
+          goodwe_register: l3_phase_inverter_power
+          goodwe_read_cycle: 30
+
+      battery:
+        battery_total_charge: 
+          type: num
+          goodwe_register: battery_charge_total
+          goodwe_read_cycle: 30
+        battery_total_discharge_energy:
+          type: num
+          goodwe_register: battery_discharge_energy_total
+          goodwe_read_cycle: 30
+
+    dc_power:
+      pv_total_power:
+        type: num
+        goodwe_register: pv_total_power
+        goodwe_read_cycle: 30
+
+#       pv_energy_day:
+#         type: num
+#         goodwe_register: pv_energy_day
+#         goodwe_read_cycle: 30
+
+#       pv_energy_total:
+#         type: num
+#         goodwe_register: pv_energy_total
+#         goodwe_read_cycle: 30
+
+      pv1:
+        pv1_voltage:
+          type: num
+          goodwe_register: pv1_voltage
+          goodwe_read_cycle: 30
+
+        pv1_current:
+          type: num
+          goodwe_register: pv1_current
+          goodwe_read_cycle: 30
+
+        pv1_power:
+          type: num
+          goodwe_register: pv1_power
+          goodwe_read_cycle: 30
+
+      pv2:
+        pv2_voltage:
+          type: num
+          goodwe_register: pv2_voltage
+          goodwe_read_cycle: 30
+
+        pv2_current:
+          type: num
+          goodwe_register: pv2_current
+          goodwe_read_cycle: 30
+
+        pv2_power:
+          type: num
+          goodwe_register: pv2_power
+          goodwe_read_cycle: 30
+
+      pv3:
+        pv3_voltage:
+          type: num
+          goodwe_register: pv3_voltage
+          goodwe_read_cycle: 30
+
+        pv3_current:
+          type: num
+          goodwe_register: pv3_current
+          goodwe_read_cycle: 30
+
+        pv3_power:
+          type: num
+          goodwe_register: pv3_power
+          goodwe_read_cycle: 30
+
+      pv4:
+        pv4_voltage:
+          type: num
+          goodwe_register: pv4_voltage
+          goodwe_read_cycle: 30
+
+        pv4_current:
+          type: num
+          goodwe_register: pv4_current
+          goodwe_read_cycle: 30
+
+        pv4_power:
+          type: num
+          goodwe_register: pv4_power
+          goodwe_read_cycle: 30
+
+    battery:
+      battery1_mode:
+        type: str
+        goodwe_register: battery1_mode
+        goodwe_read_cycle: 30
+
+      soc:
+        type: num
+        goodwe_register: soc
+        goodwe_read_cycle: 30
+
+      soh:
+        type: num
+        goodwe_register: bms_soh
+        goodwe_read_cycle: 30
+
+    diagnose:
+      air_temperature:
+        type: num
+        goodwe_register: air_temperature
+        goodwe_read_cycle: 30
+
+      model_temperature:
+        type: num
+        goodwe_register: model_temperature
+        goodwe_read_cycle: 30
+
+      heatsink_temperature:
+        type: num
+        goodwe_register: heatsink_temperature
+        goodwe_read_cycle: 30
+
+      iso_value:
+        type: num
+        goodwe_register: iso_value
+        goodwe_read_cycle: 30
+
+      warning_code:
+        type: num
+        goodwe_register: warning_code
+        goodwe_read_cycle: 30
+
+      error_message:
+        type: list
+        goodwe_register: error_message
+        goodwe_read_cycle: 30
+
+      diagnosis_status_low:
+        type: list
+        goodwe_register: diagnosis_status_low
+        goodwe_read_cycle: 30
+
+
+logic_parameters: NONE
+
+plugin_functions:
+
+    read_register:
+        type: str
+        description:
+            de: 'Liest ein einzelnes Register und liefert den dekodierten Wert'
+            en: 'Reads a single register and returns the decoded value'
+        parameters:
+            register:
+                type: str
+                default: ''
+                description:
+                    de: 'Name des Registers aus der Registerdefinition des gewaehlten device_type'
+                    en: 'Name of the register from the device_type definition'
+
+    write_register:
+        type: bool
+        description:
+            de: 'Schreibt einen Wert in ein schreibbares Register'
+            en: 'Writes a value to a writable register'
+        parameters:
+            register:
+                type: str
+                default: ''
+                description:
+                    de: 'Name des Registers aus der Registerdefinition des gewaehlten device_type'
+                    en: 'Name of the register from the device_type definition'
+            value:
+                type: str
+                default: ''
+                description:
+                    de: 'Zu schreibender Wert (Zahl, Enum-Name/-Wert oder HH:MM)'
+                    en: 'Value to write (number, enum name/value or HH:MM)'
+
+    read_register_by_number:
+        type: str
+        description:
+            de: 'Liest ein Register ueber seine Modbus-Nummer (Adresse) und liefert den dekodierten Wert'
+            en: 'Reads a register by its modbus number (address) and returns the decoded value'
+        parameters:
+            register:
+                type: int
+                default: 0
+                description:
+                    de: 'Registeradresse (dezimal, z. B. 35001); wird auf das passende Register der geladenen Definition abgebildet'
+                    en: 'Register address (decimal, e.g. 35001); mapped to the matching register of the loaded definition'
+
+    get_status:
+        type: dict
+        description:
+            de: 'Verbindungs- und Betriebsstatus (connected, alive, host, port, unit_id, definition, device_type, poll_cycle, read_cycle, last_error, item_count, register_count)'
+            en: 'Connection and runtime status (connected, alive, host, port, unit_id, definition, device_type, poll_cycle, read_cycle, last_error, item_count, register_count)'
+
+    get_register_values:
+        type: dict
+        description:
+            de: 'Schnappschuss der dekodierten Registerwerte (Name -> Wert)'
+            en: 'Snapshot of decoded register values (name -> value)'
+
+    get_register_raw_values:
+        type: dict
+        description:
+            de: 'Schnappschuss der Rohwerte der Register (Name -> Rohwert)'
+            en: 'Snapshot of raw register values (name -> raw value)'
+
+    get_register_infos:
+        type: dict
+        description:
+            de: 'Beschreibung aller bekannten Register (Name -> RegisterInfo mit Adresse, Typ, Gruppe, Einheit, Zyklus, Schreibbarkeit)'
+            en: 'Description of all known registers (name -> RegisterInfo with address, type, group, unit, cycle, writable)'
+
+    get_categories:
+        type: list
+        description:
+            de: 'Registergruppen in konfigurierter Reihenfolge'
+            en: 'Register groups in configured order'
+
+    get_category_labels:
+        type: dict
+        description:
+            de: 'Klartext-Bezeichnungen der Registergruppen (Gruppe -> Label)'
+            en: 'Human readable labels of the register groups (group -> label)'
+
+    get_category_registers:
+        type: list
+        description:
+            de: 'Namen aller Register einer Gruppe'
+            en: 'Names of all registers of one group'
+        parameters:
+            category:
+                type: str
+                default: ''
+                description:
+                    de: 'Gruppenname, z. B. aus get_categories()'
+                    en: 'Group name, e.g. from get_categories()'
+
+    get_bound_items:
+        type: list
+        description:
+            de: 'Items, die an ein Register gebunden sind (ohne Pause-Item)'
+            en: 'Items bound to a register (excluding the pause item)'

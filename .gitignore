@@ -1,0 +1,14 @@
+config/
+helpers/
+register_infos/
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.env
+*.egg-info/
+dist/
+build/
+.DS_Store
