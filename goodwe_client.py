@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Universeller Modbus-Bibliotheksclient für GoodWe-Geräte (Inverter & Wallbox).
 
-Voraussetzung: ``pip install pymodbus pyyaml`` (für serielle Geräte zusätzlich ``pyserial``)
+Voraussetzung: ``pip install pymodbus ruamel.yaml`` (für serielle Geräte zusätzlich ``pyserial``)
 
 Dieses Modul ist die **Bibliothek** (genutzt vom SmartHomeNG-Plugin
-``priv_goodwe_esa``): ``GoodWeModbusClient`` liest/schreibt Register anhand
+``goodwe``): ``GoodWeModbusClient`` liest/schreibt Register anhand
 einer YAML/JSON-Registerdefinition und hält die letzten Werte in ``data``
 (dekodiert) und ``data_raw`` (Rohwerte) bereit.
 
@@ -43,6 +43,9 @@ DEFAULT_UNIT = 247
 DEFAULT_BAUD = 9600
 DEFAULT_TIMEOUT = 2.0
 
+#: Modbus-Fehlercode "illegal data address": nur dieser sperrt eine Adresse dauerhaft
+ILLEGAL_DATA_ADDRESS = 2
+
 #: max. Register pro zusammenhängendem Leseblock
 MAX_SPAN = 60
 #: Adresslücken bis zu dieser Größe werden in denselben Block mitgelesen
@@ -51,24 +54,43 @@ MAX_GAP = 4
 MAX_DUMP_SPAN = 400
 
 #: Typische "kein Wert"-Muster je Registertyp
-NULL_SENTINELS = {
-    "U16": 0xFFFF,
-    "S16": -0x8000,
-    "U32": 0xFFFFFFFF,
-    "S32": -0x80000000,
-    "U64": 0xFFFFFFFFFFFFFFFF,
-}
+NULL_SENTINELS = {'U16': 0xFFFF, 'S16': -0x8000, 'U32': 0xFFFFFFFF, 'S32': -0x80000000, 'U64': 0xFFFFFFFFFFFFFFFF}
 
 #: Anzeigereihenfolge der Registergruppen (unbekannte Gruppen folgen sortiert)
 GROUP_ORDER = [
-    "info", "status", "pv", "grid", "load", "battery", "bms", "bms2",
-    "measure", "energy", "meter", "temps", "dc_bus", "config", "reservation",
-    "control", "faults", "diag", "comm", "clock", "record", "generator",
-    "parallel", "bms_ac", "bms_raw", "bms2_raw", "upgrade", "alarms", "other"
+    'info',
+    'status',
+    'pv',
+    'grid',
+    'load',
+    'battery',
+    'bms',
+    'bms2',
+    'measure',
+    'energy',
+    'meter',
+    'temps',
+    'dc_bus',
+    'config',
+    'reservation',
+    'control',
+    'faults',
+    'diag',
+    'comm',
+    'clock',
+    'record',
+    'generator',
+    'parallel',
+    'bms_ac',
+    'bms_raw',
+    'bms2_raw',
+    'upgrade',
+    'alarms',
+    'other',
 ]
 
 #: Registerlänge in Wörtern, falls die Definition sie nicht angibt
-DEFAULT_LEN = {"U32": 2, "S32": 2, "FLOAT": 2, "U64": 4, "TIME": 3}
+DEFAULT_LEN = {'U32': 2, 'S32': 2, 'FLOAT': 2, 'U64': 4, 'TIME': 3}
 
 #: Kandidaten und Testadressen für die Unit-ID-Erkennung (Wallbox / Inverter)
 SCAN_DEVICE_IDS = (247, 1, 2, 3, 0, 255)
@@ -79,10 +101,11 @@ SCAN_PROBE_ADDRESSES = (10017, 35187)
 # 2. Registerdefinition: Laden und Normalisieren
 # ======================================================================
 
+
 def load_definition(path: str) -> dict[str, Any]:
     """Eine Registerdefinition aus einer YAML- oder JSON-Datei laden.
 
-    Dateien mit der Endung ``.yaml``/``.yml`` werden mit PyYAML gelesen,
+    Dateien mit der Endung ``.yaml``/``.yml`` werden mit ruamel.yaml gelesen,
     alle anderen als JSON.
 
     :param path: Pfad zur Definitionsdatei
@@ -93,10 +116,11 @@ def load_definition(path: str) -> dict[str, Any]:
     :raises ValueError: bei ungueltiger YAML-/JSON-Syntax
 
     """
-    with open(path, encoding="utf-8") as fh:
-        if path.lower().endswith((".yaml", ".yml")):
-            import yaml
-            return yaml.safe_load(fh)
+    with open(path, encoding='utf-8') as fh:
+        if path.lower().endswith(('.yaml', '.yml')):
+            from ruamel.yaml import YAML
+
+            return YAML(typ='safe').load(fh)
         return json.load(fh)
 
 
@@ -119,22 +143,21 @@ def normalize(defn: dict[str, Any]) -> dict[str, Any]:
 
     """
     defn = copy.deepcopy(defn)
-    enums = {k: {int(a): b for a, b in v.items()} for k, v in defn.get("enums", {}).items()}
-    bitfields = defn.get("bitfields", {})
-    nulls = defn.get("null_values", NULL_SENTINELS)
+    enums = {k: {int(a): b for a, b in v.items()} for k, v in defn.get('enums', {}).items()}
+    bitfields = defn.get('bitfields', {})
+    nulls = defn.get('null_values', NULL_SENTINELS)
 
     regs = {
-        name: _normalize_register(name, reg, enums, bitfields, nulls)
-        for name, reg in defn.get("registers", {}).items()
+        name: _normalize_register(name, reg, enums, bitfields, nulls) for name, reg in defn.get('registers', {}).items()
     }
 
-    blocks = defn.get("blocks", [])
+    blocks = defn.get('blocks', [])
     _check_no_read_in_blocks(regs, blocks)
-    for name in defn.get("summary", []):
+    for name in defn.get('summary', []):
         if name not in regs:
             raise ValueError(f"summary: unbekanntes Register '{name}'")
 
-    defn["registers"] = regs
+    defn['registers'] = regs
     return defn
 
 
@@ -155,18 +178,18 @@ def _normalize_register(
     :return: dieselbe, ergaenzte Registerbeschreibung
 
     """
-    reg["name"] = name
-    reg.setdefault("len", DEFAULT_LEN.get(reg["type"], 1))
-    reg.setdefault("scale", 1)
-    reg.setdefault("access", "RO")
-    reg.setdefault("null", nulls.get(reg["type"]))
+    reg['name'] = name
+    reg.setdefault('len', DEFAULT_LEN.get(reg['type'], 1))
+    reg.setdefault('scale', 1)
+    reg.setdefault('access', 'RO')
+    reg.setdefault('null', nulls.get(reg['type']))
 
-    if isinstance(reg.get("enum"), str):
-        reg["enum"] = enums.get(reg["enum"], {})
-    elif reg.get("enum"):
-        reg["enum"] = {int(a): b for a, b in reg["enum"].items()}
-    if isinstance(reg.get("bits"), str):
-        reg["bits"] = bitfields.get(reg["bits"], [])
+    if isinstance(reg.get('enum'), str):
+        reg['enum'] = enums.get(reg['enum'], {})
+    elif reg.get('enum'):
+        reg['enum'] = {int(a): b for a, b in reg['enum'].items()}
+    if isinstance(reg.get('bits'), str):
+        reg['bits'] = bitfields.get(reg['bits'], [])
     return reg
 
 
@@ -179,19 +202,20 @@ def _check_no_read_in_blocks(regs: dict[str, dict[str, Any]], blocks: list[dict[
 
     """
     for reg in regs.values():
-        if not reg.get("no_read"):
+        if not reg.get('no_read'):
             continue
         for block in blocks:
-            if block["start"] <= reg["addr"] < block["start"] + block["count"]:
+            if block['start'] <= reg['addr'] < block['start'] + block['count']:
                 raise ValueError(
-                    f"Block {block['start']}+{block['count']} würde no_read-Register "
-                    f"{reg['name']} ({reg['addr']}) lesen"
+                    f'Block {block["start"]}+{block["count"]} würde no_read-Register '
+                    f'{reg["name"]} ({reg["addr"]}) lesen'
                 )
 
 
 # ======================================================================
 # 3. Dekodieren und Kodieren
 # ======================================================================
+
 
 def is_serial_target(target: str) -> bool:
     """Erkennt serielle Zielangaben (Modbus RTU).
@@ -200,7 +224,7 @@ def is_serial_target(target: str) -> bool:
     :return: True fuer COM-Port, ``/dev/...``-Device oder ``serial:``-Praefix
 
     """
-    return bool(re.match(r"^(COM\d+|/dev/\S+|serial:.+)$", target, re.I))
+    return bool(re.match(r'^(COM\d+|/dev/\S+|serial:.+)$', target, re.I))
 
 
 def _decode_str(words: list[int]) -> str:
@@ -217,7 +241,7 @@ def _decode_str(words: list[int]) -> str:
             chars.append(chr(hi))
         if lo:
             chars.append(chr(lo))
-    return "".join(chars).rstrip("\x00").strip()
+    return ''.join(chars).rstrip('\x00').strip()
 
 
 def _decode_time(ym: int, dh: int, ms: int) -> str | None:
@@ -232,7 +256,7 @@ def _decode_time(ym: int, dh: int, ms: int) -> str | None:
     if ym in (0, 0xFFFF):
         return None
     year, month, day, hour, minute, second = ym >> 8, ym & 0xFF, dh >> 8, dh & 0xFF, ms >> 8, ms & 0xFF
-    return f"20{year:02d}-{month:02d}-{day:02d} {hour:02d}:{minute:02d}:{second:02d}"
+    return f'20{year:02d}-{month:02d}-{day:02d} {hour:02d}:{minute:02d}:{second:02d}'
 
 
 def _decode_hhmm(word: int) -> str | None:
@@ -242,7 +266,7 @@ def _decode_hhmm(word: int) -> str | None:
     :return: "HH:MM" oder None beim Nullmuster 0xFFFF
 
     """
-    return None if word == 0xFFFF else f"{word >> 8:02d}:{word & 0xFF:02d}"
+    return None if word == 0xFFFF else f'{word >> 8:02d}:{word & 0xFF:02d}'
 
 
 def decode_register(reg: dict[str, Any], words: list[int], raw: bool = False) -> Any:
@@ -253,15 +277,15 @@ def decode_register(reg: dict[str, Any], words: list[int], raw: bool = False) ->
     :param raw: Rohwerte liefern statt der dekodierten/klartextlichen Darstellung
     :return: String, ``None``, Uhrzeit, Zahl, Liste oder Bitfeld-Namen - je nach Typ
     """
-    reg_type = reg["type"]
-    if reg_type == "STR":
+    reg_type = reg['type']
+    if reg_type == 'STR':
         return _decode_str(words)
-    if reg_type == "TIME":
+    if reg_type == 'TIME':
         return words if raw else _decode_time(*words)
-    if reg_type == "HHMM":
+    if reg_type == 'HHMM':
         return words[0] if raw else _decode_hhmm(words[0])
-    if reg_type == "FLOAT":
-        value = struct.unpack(">f", struct.pack(">HH", *words))[0]
+    if reg_type == 'FLOAT':
+        value = struct.unpack('>f', struct.pack('>HH', *words))[0]
         return value if raw else (None if value != value else round(value, 3))
 
     value = _combine_words(reg, words, raw)
@@ -281,19 +305,19 @@ def _combine_words(reg: dict[str, Any], words: list[int], raw: bool) -> int | li
     Mehrwort-Registern ohne bekannten Ganzzahltyp
 
     """
-    reg_type = reg["type"]
-    if reg_type in ("U32", "S32", "U64"):
+    reg_type = reg['type']
+    if reg_type in ('U32', 'S32', 'U64'):
         value = 0
         for word in words:
             value = (value << 16) | word
-        if reg_type == "S32" and value >= 1 << 31:
+        if reg_type == 'S32' and value >= 1 << 31:
             value -= 1 << 32
         return value
-    if reg["len"] > 1:
-        null = reg.get("null")
+    if reg['len'] > 1:
+        null = reg.get('null')
         return [None if (not raw and null is not None and w == null) else w for w in words]
     value = words[0]
-    if reg_type == "S16" and value >= 0x8000:
+    if reg_type == 'S16' and value >= 0x8000:
         value -= 0x10000
     return value
 
@@ -307,17 +331,17 @@ def _decoded_value(reg: dict[str, Any], value: int) -> Any:
     skalierter Wert oder Ursprungswert
 
     """
-    null = reg.get("null")
-    if null is not None and value == null and not (reg.get("enum") and value in reg["enum"]):
+    null = reg.get('null')
+    if null is not None and value == null and not (reg.get('enum') and value in reg['enum']):
         return None
-    if reg.get("split"):
-        return {reg["split"][0]: value >> 8, reg["split"][1]: value & 0xFF}
-    if "bits" in reg:
-        return _decode_bits(reg["bits"], value)
-    if reg.get("enum"):
-        return reg["enum"].get(value, value)
-    if reg["scale"] != 1:
-        return value / reg["scale"]
+    if reg.get('split'):
+        return {reg['split'][0]: value >> 8, reg['split'][1]: value & 0xFF}
+    if 'bits' in reg:
+        return _decode_bits(reg['bits'], value)
+    if reg.get('enum'):
+        return reg['enum'].get(value, value)
+    if reg['scale'] != 1:
+        return value / reg['scale']
     return value
 
 
@@ -330,11 +354,7 @@ def _decode_bits(names: list[str], value: int) -> list[str]:
 
     """
     bit_len = max(16, len(names))
-    return [
-        (names[i] if i < len(names) and names[i] else f"bit{i}")
-        for i in range(bit_len)
-        if (value >> i) & 1
-    ]
+    return [(names[i] if i < len(names) and names[i] else f'bit{i}') for i in range(bit_len) if (value >> i) & 1]
 
 
 def encode_value(reg: dict[str, Any], text: Any) -> int:
@@ -352,9 +372,9 @@ def encode_value(reg: dict[str, Any], text: Any) -> int:
 
     """
     text = str(text).strip()
-    if reg["type"] == "HHMM":
+    if reg['type'] == 'HHMM':
         return _encode_hhmm(text)
-    if reg.get("enum"):
+    if reg.get('enum'):
         return _encode_enum(reg, text)
     return _encode_number(reg, text)
 
@@ -368,11 +388,11 @@ def _encode_hhmm(text: str) -> int:
 
     """
     try:
-        hour, minute = (int(x) for x in text.split(":"))
+        hour, minute = (int(x) for x in text.split(':'))
     except ValueError:
-        raise ValueError("Zeit im Format HH:MM erwartet") from None
+        raise ValueError('Zeit im Format HH:MM erwartet') from None
     if not (0 <= hour <= 23 and 0 <= minute <= 59):
-        raise ValueError("Zeit außerhalb 00:00-23:59")
+        raise ValueError('Zeit außerhalb 00:00-23:59')
     return (hour << 8) | minute
 
 
@@ -385,7 +405,7 @@ def _encode_enum(reg: dict[str, Any], text: str) -> int:
     :raises ValueError: wenn der Wert weder Label noch gueltiger Rohwert ist
 
     """
-    enum: dict[int, str] = reg["enum"]
+    enum: dict[int, str] = reg['enum']
     for key, label in enum.items():
         if text.lower() == str(label).lower():
             return key
@@ -395,7 +415,7 @@ def _encode_enum(reg: dict[str, Any], text: str) -> int:
         as_int = None
     if as_int in enum:
         return as_int
-    raise ValueError("Erlaubte Werte: " + ", ".join(f"{v} ({k})" for k, v in enum.items()))
+    raise ValueError('Erlaubte Werte: ' + ', '.join(f'{v} ({k})' for k, v in enum.items()))
 
 
 def _encode_number(reg: dict[str, Any], text: str) -> int:
@@ -408,22 +428,23 @@ def _encode_number(reg: dict[str, Any], text: str) -> int:
     Bereichsueberschreitung
 
     """
-    if reg["type"] not in ("U16", "S16") or reg["len"] != 1:
-        raise ValueError(f"Typ {reg['type']} (len {reg['len']}) wird für das Schreiben nicht unterstützt")
+    if reg['type'] not in ('U16', 'S16') or reg['len'] != 1:
+        raise ValueError(f'Typ {reg["type"]} (len {reg["len"]}) wird für das Schreiben nicht unterstützt')
     try:
-        raw = int(round(float(text) * reg["scale"]))
+        raw = int(round(float(text) * reg['scale']))
     except ValueError:
-        raise ValueError("Zahl erwartet") from None
-    low, high = reg.get("range", [0, 0xFFFF])
+        raise ValueError('Zahl erwartet') from None
+    low, high = reg.get('range', [-0x8000, 0x7FFF] if reg['type'] == 'S16' else [0, 0xFFFF])
     if not low <= raw <= high:
-        scale = reg["scale"]
-        raise ValueError(f"Wert außerhalb {low / scale:g}..{high / scale:g} {reg.get('unit') or ''}".rstrip())
+        scale = reg['scale']
+        raise ValueError(f'Wert außerhalb {low / scale:g}..{high / scale:g} {reg.get("unit") or ""}'.rstrip())
     return raw
 
 
 # ======================================================================
 # 4. Modbus-Transport (niedrige Ebene)
 # ======================================================================
+
 
 class ModbusTransport:
     """Niedrige Modbus-Schicht: Verbindung, robuste Rohzugriffe, Fehler-Gedächtnis.
@@ -460,6 +481,7 @@ class ModbusTransport:
         self._lock = threading.Lock()
         #: vom Gerät abgelehnte Startadressen (werden nicht erneut gelesen)
         self.bad_addresses: set[int] = set()
+        self._rejected: set[int] = set()
 
     # ------------------------------------------------------------------
     # Verbindung
@@ -477,9 +499,9 @@ class ModbusTransport:
             try:
                 client = self._create_client()
                 if not client.connect():
-                    raise OSError("connect() fehlgeschlagen")
+                    raise OSError('connect() fehlgeschlagen')
             except Exception as exc:
-                _LOGGER.warning("Verbindung zu %s fehlgeschlagen: %s", self._target, exc)
+                _LOGGER.warning('Verbindung zu %s fehlgeschlagen: %s', self._target, exc)
                 return False
             self._client = client
             return True
@@ -505,12 +527,13 @@ class ModbusTransport:
         """
         if is_serial_target(self._target):
             from pymodbus.client import ModbusSerialClient
-            device = re.sub(r"^serial:", "", self._target, flags=re.I)
+
+            device = re.sub(r'^serial:', '', self._target, flags=re.I)
             return ModbusSerialClient(
-                port=device, baudrate=self._baud, bytesize=8,
-                parity="N", stopbits=1, timeout=self._timeout,
+                port=device, baudrate=self._baud, bytesize=8, parity='N', stopbits=1, timeout=self._timeout
             )
         from pymodbus.client import ModbusTcpClient
+
         return ModbusTcpClient(self._target, port=self._port, timeout=self._timeout, retries=1)
 
     # ------------------------------------------------------------------
@@ -538,36 +561,37 @@ class ModbusTransport:
         :param count: Anzahl Woerter
         :param quiet: keine Warn-/Debug-Ausgabe bei Ablehnung oder Fehler
         :return: ``("ok", Woerterliste)`` | ``("addr", None)`` wenn das Geraet
-        die Adresse ablehnt | ``("io", None)`` bei Verbindungs-/Laufzeitfehler
+        die Adresse nicht kennt | ``("rejected", None)`` bei einem anderen
+        Fehlercode (z. B. busy) | ``("io", None)`` bei Verbindungs-/Laufzeitfehler
 
         """
         if not self.open():
-            return "io", None
+            return 'io', None
         with self._lock:
             try:
                 result = self._call(self._client.read_holding_registers, address, count=count)
             except Exception as exc:
                 if not quiet:
-                    _LOGGER.warning("Lese-Exception bei %d: %s", address, exc)
-                return "io", None
+                    _LOGGER.warning('Lese-Exception bei %d: %s', address, exc)
+                return 'io', None
             if result.isError():
-                if hasattr(result, "exception_code"):
+                if hasattr(result, 'exception_code'):
                     if not quiet:
                         _LOGGER.debug(
-                            "Adresse %d count=%d abgelehnt (Exception %s)",
-                            address, count, result.exception_code,
+                            'Adresse %d count=%d abgelehnt (Exception %s)', address, count, result.exception_code
                         )
-                    return "addr", None
+                    return ('addr' if result.exception_code == ILLEGAL_DATA_ADDRESS else 'rejected'), None
                 if not quiet:
-                    _LOGGER.warning("Keine Antwort bei %d count=%d: %s", address, count, result)
-                return "io", None
-            return "ok", list(result.registers)
+                    _LOGGER.warning('Keine Antwort bei %d count=%d: %s', address, count, result)
+                return 'io', None
+            return 'ok', list(result.registers)
 
     def read_into(self, start: int, count: int, words: dict[int, int]) -> bool:
         """Block lesen und in ``words`` ablegen; abgelehnte Blocke werden halbiert.
 
-        Einzeladressen, die das Geraet ablehnt, landen in
-        :attr:`bad_addresses`.
+        Einzeladressen, die das Geraet nicht kennt, landen in
+        :attr:`bad_addresses`. Bei anderen Ablehnungen wird die Adresse beim
+        naechsten Lesen erneut versucht.
 
         :param start: Startadresse des Blocks
         :param count: Blocklaenge in Woertern
@@ -577,19 +601,20 @@ class ModbusTransport:
 
         """
         kind, result = self.read_block(start, count)
-        if kind == "ok":
+        if kind == 'ok':
             words.update({start + i: w for i, w in enumerate(result)})
             return True
-        if kind == "io":
+        if kind == 'io':
             return False
         if count == 1:
-            self.bad_addresses.add(start)
+            if kind == 'addr':
+                self.bad_addresses.add(start)
+            elif start not in self._rejected:
+                self._rejected.add(start)
+                _LOGGER.warning('Adresse %d wird abgelehnt, neuer Versuch beim naechsten Lesen', start)
             return True
         half = count // 2
-        return (
-            self.read_into(start, half, words)
-            and self.read_into(start + half, count - half, words)
-        )
+        return self.read_into(start, half, words) and self.read_into(start + half, count - half, words)
 
     def write_register(self, address: int, value: int) -> bool:
         """Ein einzelnes Register schreiben.
@@ -605,10 +630,10 @@ class ModbusTransport:
             try:
                 result = self._call(self._client.write_register, address, value)
             except Exception as exc:
-                _LOGGER.warning("Schreib-Exception Reg %d: %s", address, exc)
+                _LOGGER.warning('Schreib-Exception Reg %d: %s', address, exc)
                 return False
             if result.isError():
-                _LOGGER.warning("Schreibfehler Reg %d Wert %d: %s", address, value, result)
+                _LOGGER.warning('Schreibfehler Reg %d Wert %d: %s', address, value, result)
                 return False
             return True
 
@@ -617,13 +642,16 @@ class ModbusTransport:
 # 5. Geräte-Client (hohe Ebene)
 # ======================================================================
 
-def plan_blocks(addresses: list[int]) -> list[tuple[int, int]]:
+
+def plan_blocks(addresses: list[int], avoid: set[int] | frozenset[int] = frozenset()) -> list[tuple[int, int]]:
     """Sortierte Einzeladressen zu wenigen Leseblocken zusammenfassen.
 
     Benachbarte Adressen werden zusammengelesen, solange die Luecke
-    <= ``MAX_GAP`` und die Blocklaenge <= ``MAX_SPAN`` bleibt.
+    <= ``MAX_GAP`` und die Blocklaenge <= ``MAX_SPAN`` bleibt und die Luecke
+    keine Adresse aus ``avoid`` enthaelt.
 
     :param addresses: aufsteigend sortierte, eindeutige Wortadressen
+    :param avoid: Adressen, die nicht mitgelesen werden duerfen
     :return: Liste ``(start, count)`` der Leseblocke
 
     """
@@ -632,7 +660,11 @@ def plan_blocks(addresses: list[int]) -> list[tuple[int, int]]:
     for address in addresses:
         if start is None:
             start = previous = address
-        elif address - previous - 1 <= MAX_GAP and address - start + 1 <= MAX_SPAN:
+        elif (
+            address - previous - 1 <= MAX_GAP
+            and address - start + 1 <= MAX_SPAN
+            and avoid.isdisjoint(range(previous + 1, address))
+        ):
             previous = address
         else:
             blocks.append((start, previous - start + 1))
@@ -676,16 +708,14 @@ class GoodWeModbusClient:
         :param timeout: Sekunden pro Modbus-Aufruf
 
         """
-        self._transport = ModbusTransport(
-            target, port=port, device_id=device_id, baud=baud, timeout=timeout
-        )
+        self._transport = ModbusTransport(target, port=port, device_id=device_id, baud=baud, timeout=timeout)
 
         normalized = normalize(definition or {})
-        self.regs: dict[str, dict[str, Any]] = normalized.get("registers", {})
-        self.blocks: list[dict[str, Any]] = normalized.get("blocks", [])
-        self.groups: dict[str, str] = normalized.get("groups", {})
-        self.default_groups: list[str] = normalized.get("default_groups", [])
-        self.summary_keys: list[str] = normalized.get("summary", [])
+        self.regs: dict[str, dict[str, Any]] = normalized.get('registers', {})
+        self.blocks: list[dict[str, Any]] = normalized.get('blocks', [])
+        self.groups: dict[str, str] = normalized.get('groups', {})
+        self.default_groups: list[str] = normalized.get('default_groups', [])
+        self.summary_keys: list[str] = normalized.get('summary', [])
 
         #: dekodierter letzter Wert je Registernname
         self.data: dict[str, Any] = {}
@@ -730,7 +760,7 @@ class GoodWeModbusClient:
         if self.blocks:
             words = self._read_fixed_blocks()
         else:
-            readable = [n for n, r in self.regs.items() if not r.get("no_read")]
+            readable = [n for n, r in self.regs.items() if not r.get('no_read')]
             words = self._read_words(self._addresses_of(readable))
         if words is None:
             return None
@@ -795,7 +825,7 @@ class GoodWeModbusClient:
         """
         name = self._name_for_address(number)
         if name is None:
-            raise ValueError(f"Kein Register an Adresse {number} definiert")
+            raise ValueError(f'Kein Register an Adresse {number} definiert')
         result = self.read_names([name])
         if result is None:
             return None
@@ -852,9 +882,9 @@ class GoodWeModbusClient:
         """
         for name in names:
             if name not in self.regs:
-                raise ValueError(f"Unbekanntes Register: {name}")
-            if self.regs[name].get("no_read"):
-                raise ValueError(f"{name} ({self.regs[name]['addr']}) darf nicht gelesen werden")
+                raise ValueError(f'Unbekanntes Register: {name}')
+            if self.regs[name].get('no_read'):
+                raise ValueError(f'{name} ({self.regs[name]["addr"]}) darf nicht gelesen werden')
 
     def _name_for_address(self, address: int) -> str | None:
         """Registernamen zu einer Wortadresse finden.
@@ -865,10 +895,10 @@ class GoodWeModbusClient:
 
         """
         for name, reg in self.regs.items():
-            if reg["addr"] == address:
+            if reg['addr'] == address:
                 return name
         for name, reg in self.regs.items():
-            if reg["addr"] <= address < reg["addr"] + reg["len"]:
+            if reg['addr'] <= address < reg['addr'] + reg['len']:
                 return name
         return None
 
@@ -883,7 +913,7 @@ class GoodWeModbusClient:
         addresses = set()
         for name in names:
             reg = self.regs[name]
-            addresses.update(range(reg["addr"], reg["addr"] + reg["len"]))
+            addresses.update(range(reg['addr'], reg['addr'] + reg['len']))
         return sorted(addresses - bad)
 
     def _read_words(self, addresses: list[int]) -> dict[int, int] | None:
@@ -895,7 +925,7 @@ class GoodWeModbusClient:
 
         """
         words: dict[int, int] = {}
-        for start, count in plan_blocks(addresses):
+        for start, count in plan_blocks(addresses, self._transport.bad_addresses):
             if not self._transport.read_into(start, count, words):
                 self.close()
                 return None
@@ -912,14 +942,12 @@ class GoodWeModbusClient:
         """
         words: dict[int, int] = {}
         for block in self.blocks:
-            _kind, result = self._transport.read_block(
-                block["start"], block["count"], quiet=block.get("quiet", False)
-            )
+            _kind, result = self._transport.read_block(block['start'], block['count'], quiet=block.get('quiet', False))
             if result is None:
-                if block.get("required"):
+                if block.get('required'):
                     return None
                 continue
-            words.update({block["start"] + i: w for i, w in enumerate(result)})
+            words.update({block['start'] + i: w for i, w in enumerate(result)})
         return words
 
     def _group_names(self, groups: set[str] | list[str] | None) -> list[str]:
@@ -931,10 +959,7 @@ class GoodWeModbusClient:
 
         """
         target = set(groups) if groups is not None else set(self.default_groups)
-        return [
-            name for name, reg in self.regs.items()
-            if not target or reg.get("group") in target
-        ]
+        return [name for name, reg in self.regs.items() if not target or reg.get('group') in target]
 
     def _decode(self, words: dict[int, int], keep) -> tuple[dict[str, Any], dict[str, Any]]:
         """Rohwoerter in dekodierten Wert und Rohwert je Registernamen uebersetzen.
@@ -950,16 +975,16 @@ class GoodWeModbusClient:
         for name, reg in self.regs.items():
             if name not in keep:
                 continue
-            span = range(reg["addr"], reg["addr"] + reg["len"])
+            span = range(reg['addr'], reg['addr'] + reg['len'])
             if all(address in words for address in span):
                 reg_words = [words[address] for address in span]
                 decoded[name] = decode_register(reg, reg_words, raw=False)
                 rawv[name] = decode_register(reg, reg_words, raw=True)
 
         # Speziallogik Wallbox: charge_duration ist nur beim Laden (Status 3) gültig
-        if "charge_duration" in decoded and "status" in self.regs:
-            if words.get(self.regs["status"]["addr"]) != 3:
-                decoded["charge_duration"] = 0
+        if 'charge_duration' in decoded and 'status' in self.regs:
+            if words.get(self.regs['status']['addr']) != 3:
+                decoded['charge_duration'] = 0
         return decoded, rawv
 
     # ------------------------------------------------------------------
@@ -982,19 +1007,20 @@ class GoodWeModbusClient:
         """
         reg = self.regs.get(name)
         if reg is None:
-            raise ValueError(f"Unbekanntes Register: {name}")
-        if reg["access"] != "RW" or reg.get("protected"):
-            raise ValueError(f"{name} ist nicht schreibbar")
-        if reg["len"] != 1:
-            raise ValueError(f"{name}: Schreiben von {reg['len']} Registern wird nicht unterstützt")
+            raise ValueError(f'Unbekanntes Register: {name}')
+        if reg['access'] != 'RW' or reg.get('protected'):
+            raise ValueError(f'{name} ist nicht schreibbar')
+        if reg['len'] != 1:
+            raise ValueError(f'{name}: Schreiben von {reg["len"]} Registern wird nicht unterstützt')
 
         raw = encode_value(reg, value)
-        if reg.get("limit") == "model_power":
+        if reg.get('limit') == 'model_power':
             max_kw = self._max_power_kw()
-            if raw > int(round(max_kw * reg["scale"])):
-                raise ValueError(f"Maximum für dieses Modell: {max_kw:g} kW")
+            if raw > int(round(max_kw * reg['scale'])):
+                raise ValueError(f'Maximum für dieses Modell: {max_kw:g} kW')
 
-        return self._transport.write_register(reg["addr"], raw)
+        # Modbus uebertraegt vorzeichenlose Woerter: negative S16-Werte im Zweierkomplement
+        return self._transport.write_register(reg['addr'], raw & 0xFFFF)
 
     def _max_power_kw(self) -> float:
         """Leistungsobergrenze der Wallbox nach Typ ermitteln (7 / 11 / 22 kW).
@@ -1002,14 +1028,14 @@ class GoodWeModbusClient:
         :return: Grenzwert in kW (22.0 wenn nicht bestimmbar)
 
         """
-        if "power_spec" not in self.regs or "pile_type" not in self.regs:
+        if 'power_spec' not in self.regs or 'pile_type' not in self.regs:
             return 22.0
-        readings = self.read_registers_by_names(["power_spec", "pile_type"], raw=True)
+        readings = self.read_registers_by_names(['power_spec', 'pile_type'], raw=True)
         if not readings:
             return 22.0
-        if readings.get("pile_type") == 1:
+        if readings.get('pile_type') == 1:
             return 7.0
-        return {0: 7.0, 1: 11.0, 2: 22.0}.get(readings.get("power_spec"), 22.0)
+        return {0: 7.0, 1: 11.0, 2: 22.0}.get(readings.get('power_spec'), 22.0)
 
     @staticmethod
     def detect_device_id(target: str, port: int = DEFAULT_PORT, baud: int = DEFAULT_BAUD) -> int | None:
@@ -1028,12 +1054,10 @@ class GoodWeModbusClient:
                     continue
                 for address in SCAN_PROBE_ADDRESSES:
                     kind, _words = probe._transport.read_block(address, 1, quiet=True)
-                    if kind == "ok":
+                    if kind == 'ok':
                         return device_id
             except Exception:
                 pass
             finally:
                 probe.close()
         return None
-
-

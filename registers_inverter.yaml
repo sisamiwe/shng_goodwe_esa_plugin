@@ -5,6 +5,7 @@ null_values:
   S32: -2147483648
   U64: 18446744073709551615
 groups:
+  modules: 'Batteriemodule'
   info: Geräteinfo, Seriennummer, Firmware
   status: Betriebsstatus, Modus, Batterie-/Netzstatus
   pv: PV-Strings und MPPT
@@ -70,6 +71,20 @@ summary:
 - error_message
 - warning_code
 enums:
+  ems_mode:
+    1: auto
+    2: charge_pv
+    3: discharge_pv
+    4: import_ac
+    5: export_ac
+    6: conserve
+    7: off_grid
+    8: battery_standby
+    9: buy_power
+    10: sell_power
+    11: charge_battery
+    12: discharge_battery
+    255: stopped
   work_mode:
     0: wait
     1: on_grid
@@ -2133,7 +2148,8 @@ registers:
     read_cycle: 1s
   bms_package_temperature:
     addr: 37003
-    type: U16
+    type: S16
+    'null': -1
     scale: 10
     unit: °C
     group: bms
@@ -2239,14 +2255,16 @@ registers:
     read_cycle: 1s
   maximum_cell_temperature:
     addr: 37020
-    type: U16
+    type: S16
+    'null': -1
     scale: 10
     unit: °C
     group: bms
     read_cycle: 1s
   minimum_cell_temperature:
     addr: 37021
-    type: U16
+    type: S16
+    'null': -1
     scale: 10
     unit: °C
     group: bms
@@ -2533,7 +2551,8 @@ registers:
     read_cycle: 1s
   bms2_package_temperature:
     addr: 39001
-    type: U16
+    type: S16
+    'null': -1
     scale: 10
     unit: °C
     group: bms2
@@ -2638,14 +2657,16 @@ registers:
     read_cycle: 1s
   bms2_maximum_cell_temperature:
     addr: 39018
-    type: U16
+    type: S16
+    'null': -1
     scale: 10
     unit: °C
     group: bms2
     read_cycle: 1s
   bms2_minimum_cell_temperature:
     addr: 39019
-    type: U16
+    type: S16
+    'null': -1
     scale: 10
     unit: °C
     group: bms2
@@ -3037,6 +3058,7 @@ registers:
   export_power_limit_enable_42003:
     addr: 42003
     type: U16
+    range: [0, 1]
     access: RW
     group: grid
     read_cycle: 1s
@@ -3049,12 +3071,14 @@ registers:
   three_phase_unbalanced_output:
     addr: 45264
     type: U16
+    range: [0, 1]
     access: RW
     group: grid
     read_cycle: once
   battery1_capacity_setting:
     addr: 45350
     type: U16
+    range: [25, 2000]
     access: RW
     group: battery
     read_cycle: once
@@ -3067,30 +3091,41 @@ registers:
   battery1_charge_voltage_max:
     addr: 45352
     type: U16
+    range: [400, 7200]
+    unit: V
+    scale: 10
     access: RW
     group: battery
     read_cycle: once
   battery1_charge_current_max:
     addr: 45353
     type: U16
+    range: [0, 3000]
+    unit: A
+    scale: 10
     access: RW
     group: battery
     read_cycle: once
   battery1_discharge_current_max:
     addr: 45355
     type: U16
+    range: [0, 3000]
+    unit: A
+    scale: 10
     access: RW
     group: battery
     read_cycle: once
   battery1_soc_under_min:
     addr: 45356
     type: U16
+    range: [0, 100]
     access: RW
     group: battery
     read_cycle: once
   battery1_offline_soc_under_min:
     addr: 45358
     type: U16
+    range: [0, 100]
     access: RW
     group: battery
     read_cycle: once
@@ -3133,36 +3168,44 @@ registers:
   export_power_limit_enable_47509:
     addr: 47509
     type: U16
+    range: [0, 1]
     access: RW
     group: grid
     read_cycle: once
   export_power_limit_parameter_47510:
     addr: 47510
     type: S16
+    range: [0, 15000]
     access: RW
     group: grid
     read_cycle: once
   ems_power_mode_47511:
     addr: 47511
     type: U16
+    enum: ems_mode
     access: RW
     group: status
     read_cycle: 1s
   ems_power_set_47512:
     addr: 47512
     type: U16
+    range: [0, 15000]
     access: RW
     group: status
     read_cycle: 1s
   start_charge_soc:
     addr: 47531
     type: U16
+    unit: '%'
+    scale: 10
     access: RW
     group: battery
     read_cycle: once
   stop_charge_soc:
     addr: 47532
     type: U16
+    unit: '%'
+    scale: 10
     access: RW
     group: battery
     read_cycle: once
@@ -3193,12 +3236,14 @@ registers:
   fast_charge_enable:
     addr: 47545
     type: U16
+    range: [0, 3]
     access: RW
     group: battery
     read_cycle: if_needed
   fast_charge_stop_soc:
     addr: 47546
     type: U16
+    range: [1, 100]
     access: RW
     group: battery
     read_cycle: if_needed
@@ -3244,3 +3289,164 @@ registers:
     access: RW
     group: bms2
     read_cycle: if_needed
+  # battery modules: not in the register table of GoodWe, determined on a GW8.3-BAT-D-G20 against SolarGo
+  module1_sn:
+    addr: 22000
+    type: STR
+    len: 10
+    read_cycle: once
+    group: modules
+  module1_cells_in_series:
+    addr: 22012
+    type: U16
+    read_cycle: once
+    group: modules
+  module1_soh:
+    addr: 22013
+    type: U16
+    scale: 10
+    unit: '%'
+    read_cycle: 1min
+    group: modules
+  module1_energy_charged:
+    addr: 22014
+    type: U32
+    scale: 100
+    unit: kWh
+    read_cycle: 1min
+    group: modules
+  module1_energy_discharged:
+    addr: 22016
+    type: U32
+    scale: 100
+    unit: kWh
+    read_cycle: 1min
+    group: modules
+  module1_soc:
+    addr: 23002
+    type: U16
+    scale: 10
+    unit: '%'
+    read_cycle: 10s
+    group: modules
+  module1_power:
+    addr: 23003
+    type: S32
+    unit: W
+    read_cycle: 10s
+    group: modules
+  module1_maximum_cell_temperature:
+    addr: 23012
+    type: S16
+    scale: 10
+    unit: °C
+    'null': -1
+    read_cycle: 10s
+    group: modules
+  module1_minimum_cell_temperature:
+    addr: 23013
+    type: S16
+    scale: 10
+    unit: °C
+    'null': -1
+    read_cycle: 10s
+    group: modules
+  module1_maximum_cell_voltage:
+    addr: 23014
+    type: U16
+    unit: mV
+    read_cycle: 10s
+    group: modules
+  module1_minimum_cell_voltage:
+    addr: 23015
+    type: U16
+    unit: mV
+    read_cycle: 10s
+    group: modules
+  module1_voltage:
+    addr: 23028
+    type: U16
+    scale: 10
+    unit: V
+    read_cycle: 10s
+    group: modules
+  module2_sn:
+    addr: 22021
+    type: STR
+    len: 10
+    read_cycle: once
+    group: modules
+  module2_cells_in_series:
+    addr: 22033
+    type: U16
+    read_cycle: once
+    group: modules
+  module2_soh:
+    addr: 22034
+    type: U16
+    scale: 10
+    unit: '%'
+    read_cycle: 1min
+    group: modules
+  module2_energy_charged:
+    addr: 22035
+    type: U32
+    scale: 100
+    unit: kWh
+    read_cycle: 1min
+    group: modules
+  module2_energy_discharged:
+    addr: 22037
+    type: U32
+    scale: 100
+    unit: kWh
+    read_cycle: 1min
+    group: modules
+  module2_soc:
+    addr: 23034
+    type: U16
+    scale: 10
+    unit: '%'
+    read_cycle: 10s
+    group: modules
+  module2_power:
+    addr: 23035
+    type: S32
+    unit: W
+    read_cycle: 10s
+    group: modules
+  module2_maximum_cell_temperature:
+    addr: 23044
+    type: S16
+    scale: 10
+    unit: °C
+    'null': -1
+    read_cycle: 10s
+    group: modules
+  module2_minimum_cell_temperature:
+    addr: 23045
+    type: S16
+    scale: 10
+    unit: °C
+    'null': -1
+    read_cycle: 10s
+    group: modules
+  module2_maximum_cell_voltage:
+    addr: 23046
+    type: U16
+    unit: mV
+    read_cycle: 10s
+    group: modules
+  module2_minimum_cell_voltage:
+    addr: 23047
+    type: U16
+    unit: mV
+    read_cycle: 10s
+    group: modules
+  module2_voltage:
+    addr: 23060
+    type: U16
+    scale: 10
+    unit: V
+    read_cycle: 10s
+    group: modules

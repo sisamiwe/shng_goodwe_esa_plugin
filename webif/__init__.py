@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # vim: set encoding=utf-8 tabstop=4 softtabstop=4 shiftwidth=4 expandtab
 #########################################################################
-#  Copyright 2026     <AUTHOR>                                   <EMAIL>
+#  Copyright 2026-      Michael Wenzel              wenzel_michael@web.de
 #########################################################################
 #  This file is part of SmartHomeNG.
 #  https://www.smarthomeNG.de
@@ -35,14 +35,14 @@ def _fmt_value(value):
     """Render an item value like the reference webif (bool lower, JSON for
     containers, '-' for None)."""
     if isinstance(value, bool):
-        return "true" if value else "false"
+        return 'true' if value else 'false'
     if isinstance(value, (dict, list)):
         return json.dumps(value, ensure_ascii=False)
-    return "-" if value is None else value
+    return '-' if value is None else value
 
 
 def _fmt_time(ts):
-    return ts.strftime("%d.%m.%Y %H:%M:%S") if ts else "-"
+    return ts.strftime('%d.%m.%Y %H:%M:%S') if ts else '-'
 
 
 class WebInterface(SmartPluginWebIf):
@@ -90,17 +90,17 @@ class WebInterface(SmartPluginWebIf):
                     continue
                 rows.append(
                     {
-                        "key": key,
-                        "group": group,
-                        "label": label,
-                        "name": info.name,
-                        "register": info.register,
-                        "type": info.type,
-                        "scale": info.scale,
-                        "unit": info.unit,
-                        "writable": info.writable,
-                        "value": values.get(key),
-                        "raw": raw_values.get(key),
+                        'key': key,
+                        'group': group,
+                        'label': label,
+                        'name': info.name,
+                        'register': info.register,
+                        'type': info.type,
+                        'scale': info.scale,
+                        'unit': info.unit,
+                        'writable': info.writable,
+                        'value': values.get(key),
+                        'raw': raw_values.get(key),
                     }
                 )
         return rows
@@ -113,25 +113,24 @@ class WebInterface(SmartPluginWebIf):
         for item in self.plugin.get_bound_items():
             prop = item.property
             cfg = self.plugin.get_item_config(item) or {}
-            key = cfg.get("name")
+            key = cfg.get('name')
             info = infos.get(key)
-            readable = bool(cfg.get("readable", True))
-            writable = bool(cfg.get("writable"))
-            group = info.group if info else "-"
+            readable = bool(cfg.get('readable', True))
+            writable = bool(cfg.get('writable'))
+            group = info.group if info else '-'
             rows.append(
                 {
-                    "path": prop.path,
-                    "type": prop.type,
-                    "register": key or "-",
-                    "addr": info.register if info else "-",
-                    "group": labels.get(group, group),
-                    "unit": info.unit if info else "",
-                    "cycle": int(cfg.get("cycle") or 0) or "-",
-                    "rw": "R/W" if (readable and writable)
-                    else ("W" if writable else ("R" if readable else "-")),
-                    "value": _fmt_value(prop.value),
-                    "last_update": _fmt_time(prop.last_update),
-                    "last_change": _fmt_time(prop.last_change),
+                    'path': prop.path,
+                    'type': prop.type,
+                    'register': key or '-',
+                    'addr': info.register if info else '-',
+                    'group': labels.get(group, group),
+                    'unit': info.unit if info else '',
+                    'cycle': int(cfg.get('cycle') or 0) or '-',
+                    'rw': 'R/W' if (readable and writable) else ('W' if writable else ('R' if readable else '-')),
+                    'value': _fmt_value(prop.value),
+                    'last_update': _fmt_time(prop.last_update),
+                    'last_change': _fmt_time(prop.last_change),
                 }
             )
         return rows
@@ -147,7 +146,7 @@ class WebInterface(SmartPluginWebIf):
         :param reload: if set, triggers a reload of the page.
         :return: contents of the template after being rendered.
         """
-        tmpl = self.tplenv.get_template("index.html")
+        tmpl = self.tplenv.get_template('index.html')
 
         item_rows = self._build_item_rows()
         register_rows = self._build_register_rows()
@@ -160,10 +159,10 @@ class WebInterface(SmartPluginWebIf):
             item_count=len(item_rows),
             registers=register_rows,
             register_count=len(register_rows),
-            groups=sorted({r["label"] for r in register_rows}),
+            groups=sorted({r['label'] for r in register_rows}),
             status=self.plugin.get_status(),
             p=self.plugin,
-            webif_pagelength=self.plugin.get_parameter_value("webif_pagelength"),
+            webif_pagelength=self.plugin.get_parameter_value('webif_pagelength'),
         )
 
     # ------------------------------------------------------------------
@@ -182,31 +181,27 @@ class WebInterface(SmartPluginWebIf):
         :param dataSet: dataset to return (standard: ``all_info``).
         :return: JSON string with the data needed to update the web page.
         """
-        data = {
-            "status": self._safe_status(),
-            "items": self._safe_items(),
-            "registers": self._safe_registers(),
-        }
+        data = {'status': self._safe_status(), 'items': self._safe_items(), 'registers': self._safe_registers()}
 
-        if dataSet == "status_info":
-            data = data["status"]
-        elif dataSet == "items_info":
-            data = data["items"]
-        elif dataSet == "registers_info":
-            data = data["registers"]
+        if dataSet == 'status_info':
+            data = data['status']
+        elif dataSet == 'items_info':
+            data = data['items']
+        elif dataSet == 'registers_info':
+            data = data['registers']
         # dataSet in (None, '', 'all_info') -> combined document
 
         try:
             return json.dumps(data)
         except Exception as exc:  # noqa: BLE001 - serialization errors
-            self.logger.error("get_data_html exception: {}".format(exc))
-            return "{}"
+            self.logger.error('get_data_html exception: {}'.format(exc))
+            return '{}'
 
     def _safe_status(self):
         try:
             return self.plugin.get_status()
         except Exception as exc:  # noqa: BLE001
-            self.logger.error("status_info exception: {}".format(exc))
+            self.logger.error('status_info exception: {}'.format(exc))
             return {}
 
     def _safe_items(self):
@@ -215,12 +210,12 @@ class WebInterface(SmartPluginWebIf):
             for item in self.plugin.get_bound_items():
                 prop = item.property
                 data[prop.path] = {
-                    "value": _fmt_value(prop.value),
-                    "last_update": _fmt_time(prop.last_update),
-                    "last_change": _fmt_time(prop.last_change),
+                    'value': _fmt_value(prop.value),
+                    'last_update': _fmt_time(prop.last_update),
+                    'last_change': _fmt_time(prop.last_change),
                 }
         except Exception as exc:  # noqa: BLE001
-            self.logger.error("items_info exception: {}".format(exc))
+            self.logger.error('items_info exception: {}'.format(exc))
         return data
 
     def _safe_registers(self):
@@ -230,9 +225,9 @@ class WebInterface(SmartPluginWebIf):
             raw_values = self.plugin.get_register_raw_values()
             # iterate a snapshot to stay safe against concurrent updates
             for key, value in list(values.items()):
-                data[key] = {"value": value, "raw": raw_values.get(key, "")}
+                data[key] = {'value': value, 'raw': raw_values.get(key, '')}
         except Exception as exc:  # noqa: BLE001
-            self.logger.error("registers_info exception: {}".format(exc))
+            self.logger.error('registers_info exception: {}'.format(exc))
         return data
 
     @cherrypy.expose
@@ -243,17 +238,17 @@ class WebInterface(SmartPluginWebIf):
         :return: JSON string ``{"success": bool, "value": ...}``.
         """
         if not register:
-            return json.dumps({"success": False, "value": None})
+            return json.dumps({'success': False, 'value': None})
         try:
             value = self.plugin.read_register(str(register))
         except Exception as exc:  # noqa: BLE001
             self.logger.error("read_register '{}': {}".format(register, exc))
-            return json.dumps({"success": False, "value": None})
+            return json.dumps({'success': False, 'value': None})
         if value is None:
-            return json.dumps({"success": False, "value": None})
+            return json.dumps({'success': False, 'value': None})
 
         try:
             json.dumps(value)
         except (TypeError, ValueError):
             value = str(value)
-        return json.dumps({"success": True, "value": value})
+        return json.dumps({'success': True, 'value': value})

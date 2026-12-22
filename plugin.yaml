@@ -10,14 +10,13 @@ plugin:
     maintainer: wenzelm
     tester:
     keywords: goodwe, esa, hybrid, ems, modbus, inverter, photovoltaik
-    state: ready                    # change to ready when done with development
+    state: develop
     version: 0.9.0                  # Plugin version
-    sh_minversion: 1.12.0           # minimum shNG version to use this plugin
+    sh_minversion: '2.0.1'           # minimum shNG version to use this plugin
     py_minversion: 3.12
     multi_instance: true            # plugin supports multi instance
     restartable: true
     classname: GoodWeESA            # class containing the plugin
-    support: 'https://www.smarthomeNG.de'
 
 parameters:
     pause_item:
@@ -93,13 +92,6 @@ parameters:
             de: 'Intervall in Sekunden fuer einen Reconnect-Versuch'
             en: 'Interval in seconds for a reconnect attempt'
 
-    webif_pagelength:
-        type: int
-        default: 0
-        description:
-            de: 'Eintraege pro Seite in den WebIf-Tabellen; 0 = Auto (alle Eintraege ohne Pagination, Tabellenhoehe passt sich an)'
-            en: 'Entries per page in the webif tables; 0 = auto (all entries without pagination, table height adapts)'
-
 item_attributes:
     goodwe_register:
         type: str
@@ -136,43 +128,123 @@ item_attributes:
             en: 'After a write the register is read back once (after read_after_write_delay) to verify it (only with goodwe_write=True)'
 
 item_structs:
+  battery_module:
+    # Werte eines Batteriemoduls; das Item, das das Struct nutzt, setzt _module (1 oder 2)
+    serial:
+      name_: 'Batteriemodul {..:_module} Seriennummer'
+      type: str
+      goodwe_register_: module{..:_module}_sn
+      goodwe_read_cycle: 30
+
+    soc:
+      name_: 'Batteriemodul {..:_module} Ladezustand %'
+      type: num
+      goodwe_register_: module{..:_module}_soc
+      goodwe_read_cycle: 30
+      database: true
+
+    soh:
+      name_: 'Batteriemodul {..:_module} Gesundheit %'
+      type: num
+      goodwe_register_: module{..:_module}_soh
+      goodwe_read_cycle: 60
+      database: true
+
+    power:
+      name_: 'Batteriemodul {..:_module} Leistung W'
+      type: num
+      goodwe_register_: module{..:_module}_power
+      goodwe_read_cycle: 10
+      database: true
+
+    voltage:
+      name_: 'Batteriemodul {..:_module} Spannung V'
+      type: num
+      goodwe_register_: module{..:_module}_voltage
+      goodwe_read_cycle: 30
+      database: true
+
+    cells_in_series:
+      name_: 'Batteriemodul {..:_module} Zellen in Reihe'
+      type: num
+      goodwe_register_: module{..:_module}_cells_in_series
+      goodwe_read_cycle: 30
+
+    cell_voltage_max:
+      name_: 'Batteriemodul {..:_module} Höchste Zellspannung mV'
+      type: num
+      goodwe_register_: module{..:_module}_maximum_cell_voltage
+      goodwe_read_cycle: 30
+
+    cell_voltage_min:
+      name_: 'Batteriemodul {..:_module} Niedrigste Zellspannung mV'
+      type: num
+      goodwe_register_: module{..:_module}_minimum_cell_voltage
+      goodwe_read_cycle: 30
+
+    cell_temperature_max:
+      name_: 'Batteriemodul {..:_module} Höchste Zelltemperatur °C'
+      type: num
+      goodwe_register_: module{..:_module}_maximum_cell_temperature
+      goodwe_read_cycle: 30
+
+    cell_temperature_min:
+      name_: 'Batteriemodul {..:_module} Niedrigste Zelltemperatur °C'
+      type: num
+      goodwe_register_: module{..:_module}_minimum_cell_temperature
+      goodwe_read_cycle: 30
+
+    energy_charged:
+      name_: 'Batteriemodul {..:_module} Geladene Energie kWh'
+      type: num
+      goodwe_register_: module{..:_module}_energy_charged
+      database: true
+      goodwe_read_cycle: 60
+
+    energy_discharged:
+      name_: 'Batteriemodul {..:_module} Entladene Energie kWh'
+      type: num
+      goodwe_register_: module{..:_module}_energy_discharged
+      database: true
+      goodwe_read_cycle: 60
+
   power_flow:
     energy_load_total:
-      name: Gesamtenergieverbrauch kWh
+      name_: 'Batteriemodul {..:_module} Gesamtenergieverbrauch kWh'
       type: num
       goodwe_register: energy_load_total
       goodwe_read_cycle: 30
       database: true
 
     energy_load_day:
-      name: Tagesenergieverbrauch kWh
+      name_: 'Batteriemodul {..:_module} Tagesenergieverbrauch kWh'
       type: num
       goodwe_register: energy_load_day
       goodwe_read_cycle: 30 
       database: true
 
     pv_energy_total:
-      name: Gesamtenergieertrag PV kWh
+      name_: 'Batteriemodul {..:_module} Gesamtenergieertrag PV kWh'
       type: num
       goodwe_register: pv_energy_total
       goodwe_read_cycle: 30
       database: true
 
     pv_energy_day:
-      name: Tagesenergieertrag PV kWh
+      name_: 'Batteriemodul {..:_module} Tagesenergieertrag PV kWh'
       type: num
       goodwe_register: pv_energy_day
       goodwe_read_cycle: 30
 
     energy_sell_total:
-      name: Gesamtenergieexport kWh
+      name_: 'Batteriemodul {..:_module} Gesamtenergieexport kWh'
       type: num
       goodwe_register: active_energy_sell_total
       goodwe_read_cycle: 30
       database: true
 
     energy_sell_day:
-      name: Tagesenergieexport kWh
+      name_: 'Batteriemodul {..:_module} Tagesenergieexport kWh'
       type: num
       goodwe_register: energy_sell_day
       goodwe_read_cycle: 60
@@ -189,33 +261,33 @@ item_structs:
       goodwe_read_cycle: 30
 
     energy_battery_charge_total:
-      name: Gesamtenergie Batterieladung kWh
+      name_: 'Batteriemodul {..:_module} Gesamtenergie Batterieladung kWh'
       type: num
       goodwe_register: energy_battery_charge
       goodwe_read_cycle: 30
       database: true
 
     energy_battery_charge_day:
-      name: Tagesenergie Batterieladung kWh
+      name_: 'Batteriemodul {..:_module} Tagesenergie Batterieladung kWh'
       type: num
       goodwe_register: energy_charge_day
       goodwe_read_cycle: 30
 
     energy_battery_discharge_total:
-      name: Gesamtenergie Batterieentladung kWh
+      name_: 'Batteriemodul {..:_module} Gesamtenergie Batterieentladung kWh'
       type: num
       goodwe_register: energy_battery_discharge
       goodwe_read_cycle: 30
       database: true
 
     energy_battery_discharge_day:
-      name: Tagesenergie Batterieentladung kWh
+      name_: 'Batteriemodul {..:_module} Tagesenergie Batterieentladung kWh'
       type: num
       goodwe_register: energy_discharge_day
       goodwe_read_cycle: 30
 
     self_sufficiency: 
-      name: Autarkiegrad %
+      name_: 'Batteriemodul {..:_module} Autarkiegrad %'
       type: num
       eval: round((1 - (sh...energy_buy_total() or 0) / sh...energy_load_total()) * 100, 1) if sh...energy_load_total() else None
       eval_trigger:
@@ -223,7 +295,7 @@ item_structs:
        - ..energy_buy_total
 
     self_consumption:
-      name: Eigenverbrauchsquote %
+      name_: 'Batteriemodul {..:_module} Eigenverbrauchsquote %'
       type: num
       eval: round((sh...pv_energy_total() - (sh...energy_sell_total() or 0)) / sh...pv_energy_total() * 100, 1) if sh...pv_energy_total() else None
       eval_trigger:

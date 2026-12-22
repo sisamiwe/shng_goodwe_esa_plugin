@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # vim: set encoding=utf-8 tabstop=4 softtabstop=4 shiftwidth=4 expandtab
 #########################################################################
-#  Copyright 2026     <AUTHOR>                                   <EMAIL>
+#  Copyright 2026-      Michael Wenzel              wenzel_michael@web.de
 #########################################################################
 #  This file is part of SmartHomeNG.
 #  https://www.smarthomeNG.de
@@ -34,13 +34,7 @@ import time
 
 from lib.model.smartplugin import SmartPlugin
 
-from .goodwe_client import (
-    GROUP_ORDER,
-    GoodWeModbusClient,
-    is_serial_target,
-    load_definition,
-    normalize,
-)
+from .goodwe_client import GROUP_ORDER, GoodWeModbusClient, is_serial_target, load_definition, normalize
 
 try:
     from .webif import WebInterface
@@ -51,16 +45,13 @@ except Exception:  # pragma: no cover - webif is optional (needs cherrypy)
 # Register definitions ship with the plugin; the file is selected with the
 # `device_type` parameter via this mapping (case-insensitive).
 PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
-DEVICE_DEFINITIONS = {
-    "INVERTER": "registers_inverter.yaml",
-    "CHARGER": "registers_charger.yaml",
-}
+DEVICE_DEFINITIONS = {'INVERTER': 'registers_inverter.yaml', 'CHARGER': 'registers_charger.yaml'}
 
 # Register ``read_cycle`` tokens in the YAML definitions, e.g. ``"1s"``,
 # ``"1min"``, ``"1h"`` or plain numbers (interpreted as seconds). Non-periodic
 # markers (``"once"``, ``"if_needed"``) impose no minimum interval.
-_READ_CYCLE_RE = re.compile(r"^(\d+(?:[.,]\d+)?)\s*(ms|s|min|h)?$", re.IGNORECASE)
-_READ_CYCLE_UNITS = {"ms": 0.001, "s": 1.0, "min": 60.0, "h": 3600.0}
+_READ_CYCLE_RE = re.compile(r'^(\d+(?:[.,]\d+)?)\s*(ms|s|min|h)?$', re.IGNORECASE)
+_READ_CYCLE_UNITS = {'ms': 0.001, 's': 1.0, 'min': 60.0, 'h': 3600.0}
 
 
 def _parse_read_cycle(value):
@@ -74,8 +65,8 @@ def _parse_read_cycle(value):
     match = _READ_CYCLE_RE.match(str(value).strip())
     if match is None:
         return None
-    number = float(match.group(1).replace(",", "."))
-    unit = (match.group(2) or "s").lower()
+    number = float(match.group(1).replace(',', '.'))
+    unit = (match.group(2) or 's').lower()
     return number * _READ_CYCLE_UNITS[unit]
 
 
@@ -89,7 +80,7 @@ class RegisterInfo:
     generic client.
     """
 
-    __slots__ = ("key", "reg")
+    __slots__ = ('key', 'reg')
 
     def __init__(self, key, reg):
         self.key = key
@@ -97,27 +88,27 @@ class RegisterInfo:
 
     @property
     def name(self):
-        return self.reg.get("name", self.key)
+        return self.reg.get('name', self.key)
 
     @property
     def register(self):
-        return self.reg.get("addr")
+        return self.reg.get('addr')
 
     @property
     def type(self):
-        return self.reg.get("type")
+        return self.reg.get('type')
 
     @property
     def scale(self):
-        return self.reg.get("scale", 1)
+        return self.reg.get('scale', 1)
 
     @property
     def unit(self):
-        return self.reg.get("unit") or ""
+        return self.reg.get('unit') or ''
 
     @property
     def group(self):
-        return self.reg.get("group") or "other"
+        return self.reg.get('group') or 'other'
 
     @property
     def min_read_cycle(self):
@@ -125,16 +116,12 @@ class RegisterInfo:
 
         ``None`` when the register has no (periodic) ``read_cycle``.
         """
-        return _parse_read_cycle(self.reg.get("read_cycle"))
+        return _parse_read_cycle(self.reg.get('read_cycle'))
 
     @property
     def writable(self):
         # The generic client only writes single-word registers.
-        return (
-            self.reg.get("access") == "RW"
-            and not self.reg.get("protected")
-            and self.reg.get("len", 1) == 1
-        )
+        return self.reg.get('access') == 'RW' and not self.reg.get('protected') and self.reg.get('len', 1) == 1
 
 
 class GoodWeESA(SmartPlugin):
@@ -157,7 +144,7 @@ class GoodWeESA(SmartPlugin):
     flagged ``goodwe_write``.
     """
 
-    PLUGIN_VERSION = "0.9.0"
+    PLUGIN_VERSION = '0.9.0'
     ALLOW_MULTIINSTANCE = True
 
     def __init__(self, sh=None, **kwargs):
@@ -167,17 +154,17 @@ class GoodWeESA(SmartPlugin):
         self._lock = threading.RLock()
         self.client = None
         self._connected = False
-        self._last_error = ""
+        self._last_error = ''
 
-        self._host = self.get_parameter_value("host")
-        self._port = self.get_parameter_value("port")
-        self._unit_id = self.get_parameter_value("unit_id")
-        self._timeout = self.get_parameter_value("timeout")
-        self._poll_cycle = self.get_parameter_value("poll_cycle")
-        self._read_all_at_init = self.get_parameter_value("read_all_at_init")
-        self._read_after_write_delay = self.get_parameter_value("read_after_write_delay")
-        self._reconnect_cycle = self.get_parameter_value("reconnect_cycle")
-        self._device_type = (self.get_parameter_value("device_type") or "").strip().upper()
+        self._host = self.get_parameter_value('host')
+        self._port = self.get_parameter_value('port')
+        self._unit_id = self.get_parameter_value('unit_id')
+        self._timeout = self.get_parameter_value('timeout')
+        self._poll_cycle = self.get_parameter_value('poll_cycle')
+        self._read_all_at_init = self.get_parameter_value('read_all_at_init')
+        self._read_after_write_delay = self.get_parameter_value('read_after_write_delay')
+        self._reconnect_cycle = self.get_parameter_value('reconnect_cycle')
+        self._device_type = (self.get_parameter_value('device_type') or '').strip().upper()
 
         if self._poll_cycle < 1:
             self._poll_cycle = 1
@@ -185,8 +172,6 @@ class GoodWeESA(SmartPlugin):
         # per-register read interval / next read time (built in run())
         self._reg_cycle = {}
         self._reg_next = {}
-
-        self._pause_item_path = self.get_parameter_value("pause_item")
 
         self._definition_file = DEVICE_DEFINITIONS.get(self._device_type)
         self._definition = None
@@ -196,7 +181,7 @@ class GoodWeESA(SmartPlugin):
         if self._definition_file is None:
             self.logger.error(
                 "Unbekannter device_type '{}' (erlaubt: {})".format(
-                    self._device_type, ", ".join(sorted(DEVICE_DEFINITIONS))
+                    self._device_type, ', '.join(sorted(DEVICE_DEFINITIONS))
                 )
             )
             self._init_complete = False
@@ -229,25 +214,19 @@ class GoodWeESA(SmartPlugin):
             normalized = normalize(self._definition)
         except Exception as exc:  # noqa: BLE001 - file/parse errors
             self._definition = None
-            self.logger.error(
-                "Registerdefinition '{}' konnte nicht geladen werden: {}".format(
-                    definition_file, exc
-                )
-            )
+            self.logger.error("Registerdefinition '{}' konnte nicht geladen werden: {}".format(definition_file, exc))
             return False
 
-        regs = normalized.get("registers", {})
+        regs = normalized.get('registers', {})
         self._infos = {name: RegisterInfo(name, reg) for name, reg in regs.items()}
 
-        labels = dict(normalized.get("groups", {}))
-        present = {reg.get("group") or "other" for reg in regs.values()}
+        labels = dict(normalized.get('groups', {}))
+        present = {reg.get('group') or 'other' for reg in regs.values()}
         order = [g for g in GROUP_ORDER if g in present]
         order += sorted(present - set(GROUP_ORDER))
         self._group_order = order
         self._group_labels = {g: labels.get(g, g) for g in order}
-        self.logger.info(
-            "{} Register aus '{}' geladen".format(len(regs), os.path.basename(path))
-        )
+        self.logger.info("{} Register aus '{}' geladen".format(len(regs), os.path.basename(path)))
         return True
 
     def _create_client(self):
@@ -258,18 +237,10 @@ class GoodWeESA(SmartPlugin):
         if self._definition is None:
             return False
         if is_serial_target(self._host):
-            self.logger.error(
-                "Serielle Zielangabe '{}' wird nicht unterstuetzt - nur Modbus TCP".format(
-                    self._host
-                )
-            )
+            self.logger.error("Serielle Zielangabe '{}' wird nicht unterstuetzt - nur Modbus TCP".format(self._host))
             return False
         self.client = GoodWeModbusClient(
-            self._host,
-            port=self._port,
-            device_id=self._unit_id,
-            definition=self._definition,
-            timeout=self._timeout,
+            self._host, port=self._port, device_id=self._unit_id, definition=self._definition, timeout=self._timeout
         )
         return True
 
@@ -283,7 +254,7 @@ class GoodWeESA(SmartPlugin):
 
         # The generic modbus client is instantiated here (not in __init__).
         if not self._create_client():
-            self.logger.error("Client konnte nicht erstellt werden - Plugin startet nicht")
+            self.logger.error('Client konnte nicht erstellt werden - Plugin startet nicht')
             return
 
         self.connect()
@@ -300,10 +271,10 @@ class GoodWeESA(SmartPlugin):
         self._initial_fill()
 
         # single poll job: refresh the due registers, then update the due items
-        self.scheduler_add(self.get_fullname() + "_poll", self.poll_device, cycle=self._cycle)
+        self.scheduler_add(self.get_fullname() + '_poll', self.poll_device, cycle=self._cycle)
 
         if self._reconnect_cycle > 0:
-            self.scheduler_add("reconnect", self._reconnect, cycle=self._reconnect_cycle)
+            self.scheduler_add('reconnect', self._reconnect, cycle=self._reconnect_cycle)
 
         # let the plugin change the state of pause_item
         if self._pause_item:
@@ -327,12 +298,12 @@ class GoodWeESA(SmartPlugin):
         # Use the SmartPlugin item API filter to get only the readable, register-
         # bound items (the optional pause item has no ``readable`` key and is
         # excluded by the framework filter automatically).
-        for item in self.get_item_list("readable", True):
+        for item in self.get_item_list('readable', True):
             entry = self.get_item_config(item)
-            if entry["cycle"] > 0:
-                name = entry["name"]
-                if name not in fastest or entry["cycle"] < fastest[name]:
-                    fastest[name] = entry["cycle"]
+            if entry['cycle'] > 0:
+                name = entry['name']
+                if name not in fastest or entry['cycle'] < fastest[name]:
+                    fastest[name] = entry['cycle']
 
         reg_cycle = {}
         for name, item_cycle in fastest.items():
@@ -349,12 +320,8 @@ class GoodWeESA(SmartPlugin):
         else:
             self._cycle = self._poll_cycle
         self.logger.info(
-            "Lesezyklus {} s ueber {} Register (poll_cycle {} s, "
-            "kuerzestes Register-Intervall {} s)".format(
-                self._cycle,
-                len(reg_cycle),
-                self._poll_cycle,
-                round(min(reg_cycle.values())) if reg_cycle else "n/a",
+            'Lesezyklus {} s ueber {} Register (poll_cycle {} s, kuerzestes Register-Intervall {} s)'.format(
+                self._cycle, len(reg_cycle), self._poll_cycle, round(min(reg_cycle.values())) if reg_cycle else 'n/a'
             )
         )
 
@@ -381,33 +348,22 @@ class GoodWeESA(SmartPlugin):
         :param item: the item to process
         :return: callback function to be called on item updates
         """
-        # check for pause item
-        if self._pause_item_path and item.property.path == self._pause_item_path:
-            self.logger.debug("pause item '{}' registriert".format(item))
-            self._pause_item = item
-            self.add_item(item, updating=True)
-            return self.update_item
-
-        if not self.has_iattr(item.conf, "goodwe_register"):
+        if not self.has_iattr(item.conf, 'goodwe_register'):
             return
 
         if not self._infos:
-            self.logger.warning(
-                "Keine Registerdefinition geladen - Item '{}' ignoriert".format(item)
-            )
+            self.logger.warning("Keine Registerdefinition geladen - Item '{}' ignoriert".format(item))
             return
 
-        name = str(self.get_iattr_value(item.conf, "goodwe_register")).strip()
+        name = str(self.get_iattr_value(item.conf, 'goodwe_register')).strip()
         info = self._infos.get(name)
         if info is None:
-            self.logger.warning(
-                "Item '{}': unbekanntes Register '{}' - Item wird ignoriert".format(item, name)
-            )
+            self.logger.warning("Item '{}': unbekanntes Register '{}' - Item wird ignoriert".format(item, name))
             return
 
         # goodwe_read_cycle is typed as int by SmartHomeNG. 0 means "default":
         # the item then uses the plugin poll_cycle as its update interval.
-        raw_cycle = self.get_iattr_value(item.conf, "goodwe_read_cycle", 0) or 0
+        raw_cycle = self.get_iattr_value(item.conf, 'goodwe_read_cycle', 0) or 0
         cycle = raw_cycle if raw_cycle > 0 else self._poll_cycle
 
         # An item must not be polled faster than the minimum interval
@@ -421,7 +377,7 @@ class GoodWeESA(SmartPlugin):
                 self.logger.warning(
                     "Item '{}': Lesezyklus {} s ist kuerzer als der in der "
                     "Registerdefinition '{}' vorgegebene Mindestzyklus ({:g} s) - "
-                    "Zyklus auf {} s erhoeht".format(item, raw_cycle, name, min_cycle, new_cycle)
+                    'Zyklus auf {} s erhoeht'.format(item, raw_cycle, name, min_cycle, new_cycle)
                 )
             else:
                 self.logger.dbghigh(
@@ -430,28 +386,26 @@ class GoodWeESA(SmartPlugin):
                 )
             cycle = new_cycle
 
-        writable = bool(self.get_iattr_value(item.conf, "goodwe_write", False))
+        writable = bool(self.get_iattr_value(item.conf, 'goodwe_write', False))
         if writable and not info.writable:
             self.logger.warning(
-                "Item '{}': Register '{}' ist schreibgeschuetzt - Schreibvorgaenge werden "
-                "ignoriert".format(item, name)
+                "Item '{}': Register '{}' ist schreibgeschuetzt - Schreibvorgaenge werden ignoriert".format(item, name)
             )
             writable = False
 
         entry = {
-            "name": name,
-            "cycle": cycle,
-            "nexttime": 0.0,
-            "writable": writable,
-            "readable": not info.reg.get("no_read"),
-            "raw": bool(self.get_iattr_value(item.conf, "goodwe_raw", False)),
-            "read_after_write": writable
-            and bool(self.get_iattr_value(item.conf, "goodwe_read_after_write", False)),
+            'name': name,
+            'cycle': cycle,
+            'nexttime': 0.0,
+            'writable': writable,
+            'readable': not info.reg.get('no_read'),
+            'raw': bool(self.get_iattr_value(item.conf, 'goodwe_raw', False)),
+            'read_after_write': writable and bool(self.get_iattr_value(item.conf, 'goodwe_read_after_write', False)),
         }
-        if not entry["readable"] and not writable:
+        if not entry['readable'] and not writable:
             self.logger.warning(
                 "Item '{}': Register '{}' ist schreibgeschuetzt (no_read) und goodwe_write "
-                "ist deaktiviert - Item wird nie aktualisiert".format(item, name)
+                'ist deaktiviert - Item wird nie aktualisiert'.format(item, name)
             )
 
         self.add_item(item, entry, updating=True)
@@ -481,11 +435,7 @@ class GoodWeESA(SmartPlugin):
         :meth:`add_item` with a ``config_data`` containing ``name`` (read back via
         :meth:`get_item_config`).
         """
-        return [
-            item
-            for item in self.get_item_list()
-            if self.get_item_config(item).get("name")
-        ]
+        return [item for item in self.get_item_list() if self.get_item_config(item).get('name')]
 
     def update_item(self, item, caller=None, source=None, dest=None):
         """Write the changed item value to the inverter / charger.
@@ -495,18 +445,8 @@ class GoodWeESA(SmartPlugin):
         :param source: if given it represents the source
         :param dest:   if given it represents the dest
         """
-        # check for pause item
-        if self._pause_item and item is self._pause_item:
-            if caller != self.get_shortname():
-                self.logger.debug("pause item changed to {}".format(item()))
-                if item() and self.alive:
-                    self.stop()
-                elif not item() and not self.alive:
-                    self.run()
-            return
-
         entry = self.get_item_config(item)
-        if not entry.get("writable"):
+        if not entry.get('writable'):
             return
 
         # only react when the plugin runs and the change came from outside
@@ -518,7 +458,7 @@ class GoodWeESA(SmartPlugin):
                 item.property.path, self.callerinfo(caller, source)
             )
         )
-        self.write_register(entry["name"], item(), verify=entry["read_after_write"])
+        self.write_register(entry['name'], item(), verify=entry['read_after_write'])
 
     def poll_device(self):
         """Bus poll: refresh the due registers and update the due items.
@@ -540,21 +480,15 @@ class GoodWeESA(SmartPlugin):
         except Exception as exc:  # noqa: BLE001 - transport errors
             self._connected = False
             self._last_error = str(exc)
-            self.logger.warning("GoodWe Verbindungsfehler: {}".format(exc))
+            self.logger.warning('GoodWe Verbindungsfehler: {}'.format(exc))
             return False
 
         self._connected = bool(ok)
         if self._connected:
-            self._last_error = ""
-            self.logger.info(
-                "Verbunden mit GoodWe {}:{} (Unit-ID {})".format(
-                    self._host, self._port, self._unit_id
-                )
-            )
+            self._last_error = ''
+            self.logger.info('Verbunden mit GoodWe {}:{} (Unit-ID {})'.format(self._host, self._port, self._unit_id))
         else:
-            self._last_error = "Verbindung zu {}:{} fehlgeschlagen".format(
-                self._host, self._port
-            )
+            self._last_error = 'Verbindung zu {}:{} fehlgeschlagen'.format(self._host, self._port)
             self.logger.warning(self._last_error)
         return self._connected
 
@@ -590,10 +524,7 @@ class GoodWeESA(SmartPlugin):
         iterating every bound item and checking ``config_data['readable']`` by
         hand.
         """
-        return [
-            (item, self.get_item_config(item))
-            for item in self.get_item_list("readable", True)
-        ]
+        return [(item, self.get_item_config(item)) for item in self.get_item_list('readable', True)]
 
     def _initial_fill(self):
         """Prime the cache and arm the register / item schedules on startup.
@@ -607,8 +538,7 @@ class GoodWeESA(SmartPlugin):
         # arm the registers: immediately for the first scheduled read, or after
         # one interval when read_all_at_init has already primed the cache.
         self._reg_next = {
-            name: (now + interval) if self._read_all_at_init else now
-            for name, interval in self._reg_cycle.items()
+            name: (now + interval) if self._read_all_at_init else now for name, interval in self._reg_cycle.items()
         }
         if self._read_all_at_init:
             # read_all() fills client.data / client.data_raw itself
@@ -616,7 +546,7 @@ class GoodWeESA(SmartPlugin):
         for item, entry in self._readable_entries():
             if self._read_all_at_init:
                 self._write_item(item, entry)
-            entry["nexttime"] = now + entry["cycle"]
+            entry['nexttime'] = now + entry['cycle']
 
     def _poll(self):
         """Bus tick: refresh the registers that are due, then update due items.
@@ -639,12 +569,12 @@ class GoodWeESA(SmartPlugin):
         for item, entry in self._readable_entries():
             # ``entry`` is the live config_data reference (see item helpers note);
             # writing ``nexttime`` here persists it for the item's lifetime.
-            nexttime = entry.get("nexttime")
+            nexttime = entry.get('nexttime')
             if not nexttime:
                 # not armed yet (item appeared after startup) -> arm it
-                entry["nexttime"] = now + entry["cycle"]
+                entry['nexttime'] = now + entry['cycle']
             elif now >= nexttime:
-                entry["nexttime"] = now + entry["cycle"]
+                entry['nexttime'] = now + entry['cycle']
                 self._write_item(item, entry)
 
     def _bus_read(self, read):
@@ -661,11 +591,11 @@ class GoodWeESA(SmartPlugin):
             except Exception as exc:  # noqa: BLE001 - transport errors
                 self._connected = False
                 self._last_error = str(exc)
-                self.logger.warning("GoodWe Lesefehler: {}".format(exc))
+                self.logger.warning('GoodWe Lesefehler: {}'.format(exc))
                 return None
             if result is None:
                 self._connected = False
-                self._last_error = "Lesen fehlgeschlagen (Verbindungsfehler)"
+                self._last_error = 'Lesen fehlgeschlagen (Verbindungsfehler)'
                 return None
             return result
 
@@ -673,16 +603,16 @@ class GoodWeESA(SmartPlugin):
         """Push the client-cached value (decoded or raw) of one item to the item."""
         if self.client is None:
             return
-        source = self.client.data_raw if entry["raw"] else self.client.data
-        if entry["name"] in source:
-            self._set_item_value(item, source[entry["name"]])
+        source = self.client.data_raw if entry['raw'] else self.client.data
+        if entry['name'] in source:
+            self._set_item_value(item, source[entry['name']])
 
     def _update_item_now(self, item, name):
         """Force a single item update (used after a write / read back)."""
         entry = self.get_item_config(item)
-        if not entry.get("readable") or entry.get("name") != name:
+        if not entry.get('readable') or entry.get('name') != name:
             return
-        entry["nexttime"] = time.monotonic() + entry["cycle"]
+        entry['nexttime'] = time.monotonic() + entry['cycle']
         self._write_item(item, entry)
 
     def _set_item_value(self, item, value):
@@ -713,16 +643,10 @@ class GoodWeESA(SmartPlugin):
         name = str(register)
         info = self._infos.get(name)
         if info is None:
-            self.logger.warning(
-                "write_register: unbekanntes Register '{}'".format(name)
-            )
+            self.logger.warning("write_register: unbekanntes Register '{}'".format(name))
             return False
         if not info.writable:
-            self.logger.warning(
-                "write_register: Register '{}' ({}) ist schreibgeschuetzt".format(
-                    name, info.register
-                )
-            )
+            self.logger.warning("write_register: Register '{}' ({}) ist schreibgeschuetzt".format(name, info.register))
             return False
 
         with self._lock:
@@ -731,33 +655,30 @@ class GoodWeESA(SmartPlugin):
             try:
                 ok = self.client.write(name, value)
             except ValueError as exc:
-                self.logger.warning("write_register: {}".format(exc))
+                self.logger.warning('write_register: {}'.format(exc))
                 return False
             except Exception as exc:  # noqa: BLE001 - transport errors
                 self._connected = False
                 self._last_error = str(exc)
-                self.logger.warning("GoodWe Schreibfehler: {}".format(exc))
+                self.logger.warning('GoodWe Schreibfehler: {}'.format(exc))
                 return False
 
         if not ok:
-            self._last_error = "Schreibfehler bei Register {}".format(info.register)
+            self._last_error = 'Schreibfehler bei Register {}'.format(info.register)
             self.logger.warning(self._last_error)
             return False
 
         self.logger.info(
-            "{} = {} {} in Register {} ({}) geschrieben".format(
-                name, value, info.unit or "", info.register, info.name
-            )
+            '{} = {} {} in Register {} ({}) geschrieben'.format(name, value, info.unit or '', info.register, info.name)
         )
 
         if verify is None:
             verify = self._should_verify(name)
         if verify and self._read_after_write_delay > 0:
             self.scheduler_add(
-                "read_back_" + name,
+                'read_back_' + name,
                 functools.partial(self._read_back, name),
-                next=datetime.datetime.now()
-                + datetime.timedelta(seconds=self._read_after_write_delay),
+                next=datetime.datetime.now() + datetime.timedelta(seconds=self._read_after_write_delay),
             )
         return True
 
@@ -765,7 +686,7 @@ class GoodWeESA(SmartPlugin):
         """True if any item bound to ``name`` requests read_after_write."""
         for item in self.get_bound_items():
             entry = self.get_item_config(item)
-            if entry["name"] == name and entry.get("read_after_write"):
+            if entry['name'] == name and entry.get('read_after_write'):
                 return True
         return False
 
@@ -775,7 +696,7 @@ class GoodWeESA(SmartPlugin):
         info = self._infos.get(name)
         if info is None or not self.alive:
             return
-        if info.reg.get("no_read"):
+        if info.reg.get('no_read'):
             return
         with self._lock:
             if not self._ensure_client():
@@ -788,7 +709,7 @@ class GoodWeESA(SmartPlugin):
             return
 
         for item in self.get_bound_items():
-            if self.get_item_config(item)["name"] == name:
+            if self.get_item_config(item)['name'] == name:
                 self._update_item_now(item, name)
 
     # ------------------------------------------------------------------
@@ -825,18 +746,18 @@ class GoodWeESA(SmartPlugin):
     def get_status(self):
         """Return the connection status for the web interface."""
         return {
-            "connected": self._connected,
-            "alive": self.alive,
-            "host": self._host,
-            "port": self._port,
-            "unit_id": self._unit_id,
-            "definition": self._definition_file,
-            "device_type": self._device_type,
-            "poll_cycle": self._poll_cycle,
-            "read_cycle": self._cycle,
-            "last_error": self._last_error,
-            "item_count": len(self.get_bound_items()),
-            "register_count": len(self.get_register_values()),
+            'connected': self._connected,
+            'alive': self.alive,
+            'host': self._host,
+            'port': self._port,
+            'unit_id': self._unit_id,
+            'definition': self._definition_file,
+            'device_type': self._device_type,
+            'poll_cycle': self._poll_cycle,
+            'read_cycle': self._cycle,
+            'last_error': self._last_error,
+            'item_count': len(self.get_bound_items()),
+            'register_count': len(self.get_register_values()),
         }
 
     def read_register(self, register):
@@ -847,7 +768,7 @@ class GoodWeESA(SmartPlugin):
         name = str(register)
         if name not in self._infos:
             return None
-        if self._infos[name].reg.get("no_read"):
+        if self._infos[name].reg.get('no_read'):
             return None
         result = self._bus_read(lambda: self.client.read_names([name]))
         if not result:
@@ -867,9 +788,7 @@ class GoodWeESA(SmartPlugin):
         try:
             number = int(str(register).strip(), 0)
         except (TypeError, ValueError):
-            self.logger.warning(
-                "read_register_by_number: ungueltige Registernummer '{}'".format(register)
-            )
+            self.logger.warning("read_register_by_number: ungueltige Registernummer '{}'".format(register))
             return None
         with self._lock:
             if not self._ensure_client():
@@ -877,10 +796,10 @@ class GoodWeESA(SmartPlugin):
             try:
                 return self.client.read_register_by_number(number)
             except ValueError as exc:
-                self.logger.warning("read_register_by_number: {}".format(exc))
+                self.logger.warning('read_register_by_number: {}'.format(exc))
                 return None
             except Exception as exc:  # noqa: BLE001 - transport errors
                 self._connected = False
                 self._last_error = str(exc)
-                self.logger.warning("GoodWe Lesefehler: {}".format(exc))
+                self.logger.warning('GoodWe Lesefehler: {}'.format(exc))
                 return None

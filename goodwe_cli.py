@@ -61,6 +61,7 @@ except ImportError:  # Aufruf als Teil des Plugin-Pakets (python -m ...)
 # 1. Ausgabe-Helfer
 # ======================================================================
 
+
 def _fmt(value: Any) -> str:
     """Anzeigewert fuer dict/list/float/String einheitlich formatieren.
 
@@ -69,11 +70,11 @@ def _fmt(value: Any) -> str:
 
     """
     if isinstance(value, dict):
-        return ", ".join(f"{k}={v}" for k, v in value.items())
+        return ', '.join(f'{k}={v}' for k, v in value.items())
     if isinstance(value, list):
-        return ", ".join(str(v) for v in value)
+        return ', '.join(str(v) for v in value)
     if isinstance(value, float):
-        return f"{value:g}"
+        return f'{value:g}'
     return str(value)
 
 
@@ -85,8 +86,8 @@ def _fmt_value_with_unit(reg: dict[str, Any], value: Any) -> str:
     :return: formatierter Text ggf. inkl. Einheit
 
     """
-    unit = f" {reg['unit']}" if reg.get("unit") and not isinstance(value, str) else ""
-    return f"{_fmt(value)}{unit}"
+    unit = f' {reg["unit"]}' if reg.get('unit') and not isinstance(value, str) else ''
+    return f'{_fmt(value)}{unit}'
 
 
 def ordered_groups(regs: dict[str, dict[str, Any]]) -> list[str]:
@@ -97,7 +98,7 @@ def ordered_groups(regs: dict[str, dict[str, Any]]) -> list[str]:
     dann unbekannte sortiert
 
     """
-    present = {r.get("group") for r in regs.values() if r.get("group")}
+    present = {r.get('group') for r in regs.values() if r.get('group')}
     return [g for g in GROUP_ORDER if g in present] + sorted(present - set(GROUP_ORDER))
 
 
@@ -113,14 +114,14 @@ def print_status(data: dict[str, Any], regs: dict[str, dict[str, Any]]) -> None:
         lines = []
         for name, value in data.items():
             reg = regs.get(name, {})
-            if reg.get("group") != group or value in (None, "", []):
+            if reg.get('group') != group or value in (None, '', []):
                 continue
-            lines.append(f"  {name:<34} {_fmt_value_with_unit(reg, value)}")
+            lines.append(f'  {name:<34} {_fmt_value_with_unit(reg, value)}')
         if lines:
-            print(f"[{group}]")
-            print("\n".join(lines))
-    if data.get("transparent_mode") == "on":
-        print("ACHTUNG: Transparent-Modus aktiv (keine IOT-Cloud-Kommunikation)")
+            print(f'[{group}]')
+            print('\n'.join(lines))
+    if data.get('transparent_mode') == 'on':
+        print('ACHTUNG: Transparent-Modus aktiv (keine IOT-Cloud-Kommunikation)')
 
 
 def print_summary(data: dict[str, Any], regs: dict[str, dict[str, Any]], order: list[str]) -> None:
@@ -133,8 +134,8 @@ def print_summary(data: dict[str, Any], regs: dict[str, dict[str, Any]], order: 
 
     """
     for name in order:
-        if name in data and data[name] not in (None, ""):
-            print(f"  {name:<36} {_fmt_value_with_unit(regs.get(name, {}), data[name])}")
+        if name in data and data[name] not in (None, ''):
+            print(f'  {name:<36} {_fmt_value_with_unit(regs.get(name, {}), data[name])}')
 
 
 def print_register_table(regs: dict[str, dict[str, Any]]) -> None:
@@ -144,22 +145,21 @@ def print_register_table(regs: dict[str, dict[str, Any]]) -> None:
     :return: None (direkte Konsolenausgabe)
 
     """
-    print(f"{'addr':>6} {'len':>3} {'type':<5} {'acc':<3} {'scale':>5} {'unit':<5} {'group':<11} name / details")
-    for reg in sorted(regs.values(), key=lambda r: r["addr"]):
-        if reg.get("enum"):
-            extra = "  {" + ", ".join(f"{k}={v}" for k, v in reg["enum"].items()) + "}"
-        elif reg.get("bits"):
-            extra = f"  bits({len(reg['bits'])})"
-        elif "range" in reg:
-            extra = f"  raw {reg['range'][0]}..{reg['range'][1]}"
+    print(f'{"addr":>6} {"len":>3} {"type":<5} {"acc":<3} {"scale":>5} {"unit":<5} {"group":<11} name / details')
+    for reg in sorted(regs.values(), key=lambda r: r['addr']):
+        if reg.get('enum'):
+            extra = '  {' + ', '.join(f'{k}={v}' for k, v in reg['enum'].items()) + '}'
+        elif reg.get('bits'):
+            extra = f'  bits({len(reg["bits"])})'
+        elif 'range' in reg:
+            extra = f'  raw {reg["range"][0]}..{reg["range"][1]}'
         else:
-            extra = ""
-        flags = "".join([
-            " [NO_READ]" if reg.get("no_read") else "",
-            " [PROTECTED]" if reg.get("protected") else "",
-        ])
-        print(f"{reg['addr']:>6} {reg['len']:>3} {reg['type']:<5} {reg['access']:<3} {reg['scale']:>5} "
-              f"{reg.get('unit') or '':<5} {reg.get('group') or '':<11} {reg['name']}{extra}{flags}")
+            extra = ''
+        flags = ''.join([' [NO_READ]' if reg.get('no_read') else '', ' [PROTECTED]' if reg.get('protected') else ''])
+        print(
+            f'{reg["addr"]:>6} {reg["len"]:>3} {reg["type"]:<5} {reg["access"]:<3} {reg["scale"]:>5} '
+            f'{reg.get("unit") or "":<5} {reg.get("group") or "":<11} {reg["name"]}{extra}{flags}'
+        )
 
 
 def print_groups(norm: dict[str, Any], regs: dict[str, dict[str, Any]]) -> None:
@@ -171,22 +171,23 @@ def print_groups(norm: dict[str, Any], regs: dict[str, dict[str, Any]]) -> None:
     :return: None (direkte Konsolenausgabe)
 
     """
-    groups_dict = norm.get("groups", {})
-    default_groups = norm.get("default_groups", [])
+    groups_dict = norm.get('groups', {})
+    default_groups = norm.get('default_groups', [])
     if not groups_dict:
-        for group in sorted({r.get("group") for r in regs.values() if r.get("group")}):
-            count = sum(1 for r in regs.values() if r.get("group") == group)
-            print(f"  {group:<15} {count:>4} Register")
+        for group in sorted({r.get('group') for r in regs.values() if r.get('group')}):
+            count = sum(1 for r in regs.values() if r.get('group') == group)
+            print(f'  {group:<15} {count:>4} Register')
         return
-    counts = {g: sum(1 for r in regs.values() if r.get("group") == g) for g in groups_dict}
+    counts = {g: sum(1 for r in regs.values() if r.get('group') == g) for g in groups_dict}
     for group, desc in groups_dict.items():
-        mark = "*" if group in default_groups else " "
-        print(f"{mark} {group:<15} {counts[group]:>4} Register  {desc}")
-    print("\n* = in `status` standardmäßig enthalten (mit --all alle)")
+        mark = '*' if group in default_groups else ' '
+        print(f'{mark} {group:<15} {counts[group]:>4} Register  {desc}')
+    print('\n* = in `status` standardmäßig enthalten (mit --all alle)')
 
 
-def run_dump(client: GoodWeModbusClient, regs: dict[str, dict[str, Any]],
-             start: int, end: int, watch: float | None) -> int:
+def run_dump(
+    client: GoodWeModbusClient, regs: dict[str, dict[str, Any]], start: int, end: int, watch: float | None
+) -> int:
     """Adressbereich roh dumpen; mit ``watch`` Aenderungen live verfolgen.
 
     :param client: geoeffneter Client
@@ -198,19 +199,19 @@ def run_dump(client: GoodWeModbusClient, regs: dict[str, dict[str, Any]],
 
     """
     if end < start or end - start > MAX_DUMP_SPAN:
-        print(f"Bereich ungültig oder größer als {MAX_DUMP_SPAN} Register.", file=sys.stderr)
+        print(f'Bereich ungültig oder größer als {MAX_DUMP_SPAN} Register.', file=sys.stderr)
         return 2
 
     owner: dict[int, str] = {}
     for name, reg in regs.items():
-        for offset in range(reg["len"]):
-            owner[reg["addr"] + offset] = name if reg["len"] == 1 else f"{name}[{offset}]"
+        for offset in range(reg['len']):
+            owner[reg['addr'] + offset] = name if reg['len'] == 1 else f'{name}[{offset}]'
 
     previous: dict[int, int] | None = None
     while True:
         words = client.read_range(start, end)
         if words is None:
-            print("Lesen fehlgeschlagen.", file=sys.stderr)
+            print('Lesen fehlgeschlagen.', file=sys.stderr)
             if not watch:
                 return 1
         elif previous is None:
@@ -235,15 +236,15 @@ def _print_dump_table(words: dict[int, int], owner: dict[int, str], start: int, 
     :return: None (direkte Konsolenausgabe)
 
     """
-    print(f"{'addr':>6} {'dec':>6} {'hex':>6} {'s16':>6}  bekannt als")
+    print(f'{"addr":>6} {"dec":>6} {"hex":>6} {"s16":>6}  bekannt als')
     for address in range(start, end + 1):
         if address in words:
             word = words[address]
             signed = word - 0x10000 if word >= 0x8000 else word
-            print(f"{address:>6} {word:>6} 0x{word:04X} {signed:>6}  {owner.get(address, '')}")
+            print(f'{address:>6} {word:>6} 0x{word:04X} {signed:>6}  {owner.get(address, "")}')
     rejected = (end - start + 1) - len(words)
     if rejected:
-        print(f"({rejected} Adressen vom Gerät abgelehnt und nicht angezeigt)")
+        print(f'({rejected} Adressen vom Gerät abgelehnt und nicht angezeigt)')
 
 
 def _print_dump_diff(words: dict[int, int], previous: dict[int, int], owner: dict[int, str]) -> None:
@@ -255,10 +256,10 @@ def _print_dump_diff(words: dict[int, int], previous: dict[int, int], owner: dic
     :return: None (direkte Konsolenausgabe)
 
     """
-    timestamp = time.strftime("%H:%M:%S")
+    timestamp = time.strftime('%H:%M:%S')
     for address in sorted(words):
         if previous.get(address) != words[address]:
-            print(f"{timestamp} {address:>6}: {previous.get(address)} -> {words[address]}  {owner.get(address, '')}")
+            print(f'{timestamp} {address:>6}: {previous.get(address)} -> {words[address]}  {owner.get(address, "")}')
 
 
 def _sleep_or_stop(seconds: float) -> bool:
@@ -291,7 +292,7 @@ def _repeat_until_done(read_once, print_once, watch: float | None) -> int:
             return result
         if not watch:
             return 0
-        print("-" * 60)
+        print('-' * 60)
         if not _sleep_or_stop(watch):
             return 0
 
@@ -299,6 +300,7 @@ def _repeat_until_done(read_once, print_once, watch: float | None) -> int:
 # ======================================================================
 # 2. Befehle
 # ======================================================================
+
 
 def cmd_registers(regs: dict[str, dict[str, Any]]) -> int:
     """Offline-Befehl: Register-Tabelle der Definition anzeigen.
@@ -332,9 +334,9 @@ def cmd_scan(args: argparse.Namespace) -> int:
     """
     device_id = GoodWeModbusClient.detect_device_id(args.target, args.port, args.baud)
     if device_id is None:
-        print("Kein Gerät gefunden.", file=sys.stderr)
+        print('Kein Gerät gefunden.', file=sys.stderr)
         return 1
-    print(f"Gerät antwortet mit Unit-ID {device_id}")
+    print(f'Gerät antwortet mit Unit-ID {device_id}')
     return 0
 
 
@@ -348,12 +350,12 @@ def cmd_get(client: GoodWeModbusClient, args: argparse.Namespace) -> int:
     """
     data = client.read_registers_by_names(args.names, raw=args.raw)
     if data is None:
-        print("Lesen fehlgeschlagen (Verbindungsfehler).", file=sys.stderr)
+        print('Lesen fehlgeschlagen (Verbindungsfehler).', file=sys.stderr)
         return 1
     missing = [n for n in args.names if n not in data]
     print(json.dumps(client.data, indent=2, ensure_ascii=False))
     if missing:
-        print("Vom Gerät nicht unterstützt / abgelehnt: " + ", ".join(missing), file=sys.stderr)
+        print('Vom Gerät nicht unterstützt / abgelehnt: ' + ', '.join(missing), file=sys.stderr)
     return 0
 
 
@@ -370,12 +372,12 @@ def cmd_summary(client: GoodWeModbusClient, args: argparse.Namespace) -> int:
         return 1
 
     def print_once(data):
-        return _print_dataset(data, client, args.json, args.watch,
-                              lambda: print_summary(client.data, client.regs, client.summary_keys))
+        return _print_dataset(
+            data, client, args.json, args.watch, lambda: print_summary(client.data, client.regs, client.summary_keys)
+        )
 
     return _repeat_until_done(
-        lambda: client.read_registers_by_names(client.summary_keys, raw=args.raw),
-        print_once, args.watch,
+        lambda: client.read_registers_by_names(client.summary_keys, raw=args.raw), print_once, args.watch
     )
 
 
@@ -395,13 +397,9 @@ def cmd_status(client: GoodWeModbusClient, args: argparse.Namespace) -> int:
         groups = args.group
 
     def print_once(data):
-        return _print_dataset(data, client, args.json, args.watch,
-                              lambda: print_status(client.data, client.regs))
+        return _print_dataset(data, client, args.json, args.watch, lambda: print_status(client.data, client.regs))
 
-    return _repeat_until_done(
-        lambda: client.read_all_blocks(raw=args.raw, groups=groups),
-        print_once, args.watch,
-    )
+    return _repeat_until_done(lambda: client.read_all_blocks(raw=args.raw, groups=groups), print_once, args.watch)
 
 
 def _print_dataset(data, client: GoodWeModbusClient, as_json: bool, watch, text_output) -> int | None:
@@ -416,11 +414,10 @@ def _print_dataset(data, client: GoodWeModbusClient, as_json: bool, watch, text_
 
     """
     if data is None:
-        print("Lesen fehlgeschlagen (Verbindungsfehler).", file=sys.stderr)
+        print('Lesen fehlgeschlagen (Verbindungsfehler).', file=sys.stderr)
         return None if watch else 1
     if not client.data:
-        print("Keine Register lesbar (Gerät lehnt alle Adressen ab – Unit-ID/Modell prüfen).",
-              file=sys.stderr)
+        print('Keine Register lesbar (Gerät lehnt alle Adressen ab – Unit-ID/Modell prüfen).', file=sys.stderr)
         return None if watch else 1
     if as_json:
         print(json.dumps(client.data, indent=2, ensure_ascii=False))
@@ -439,13 +436,14 @@ def cmd_write(client: GoodWeModbusClient, name: str, value: str) -> int:
 
     """
     ok = client.write(name, value)
-    print("OK" if ok else "Schreiben fehlgeschlagen.", file=None if ok else sys.stderr)
+    print('OK' if ok else 'Schreiben fehlgeschlagen.', file=None if ok else sys.stderr)
     return 0 if ok else 1
 
 
 # ======================================================================
 # 3. Argument-Parser und Einstiegspunkt
 # ======================================================================
+
 
 def _add_watch_arg(parser: argparse.ArgumentParser) -> None:
     """Option ``--watch`` zu einem Unterbefehl-Parser hinzufuegen.
@@ -454,8 +452,7 @@ def _add_watch_arg(parser: argparse.ArgumentParser) -> None:
     :return: None (Parser wird modifiziert)
 
     """
-    parser.add_argument("--watch", type=float, metavar="SEK",
-                        help="Wiederholt alle SEK Sekunden lesen")
+    parser.add_argument('--watch', type=float, metavar='SEK', help='Wiederholt alle SEK Sekunden lesen')
 
 
 def _add_raw_json_args(parser: argparse.ArgumentParser) -> None:
@@ -465,8 +462,8 @@ def _add_raw_json_args(parser: argparse.ArgumentParser) -> None:
     :return: None (Parser wird modifiziert)
 
     """
-    parser.add_argument("--json", action="store_true", help="Ausgabe als JSON")
-    parser.add_argument("--raw", action="store_true", help="Rohwerte statt dekodierter Werte")
+    parser.add_argument('--json', action='store_true', help='Ausgabe als JSON')
+    parser.add_argument('--raw', action='store_true', help='Rohwerte statt dekodierter Werte')
 
 
 def build_parser(writable: list[str]) -> argparse.ArgumentParser:
@@ -477,52 +474,59 @@ def build_parser(writable: list[str]) -> argparse.ArgumentParser:
 
     """
     parser = argparse.ArgumentParser(
-        description="Universelles GoodWe Modbus Tool (Wallbox / Inverter)",
-        epilog=("Schreibbare Register: " + ", ".join(writable)) if writable else None,
+        description='Universelles GoodWe Modbus Tool (Wallbox / Inverter)',
+        epilog=('Schreibbare Register: ' + ', '.join(writable)) if writable else None,
     )
-    parser.add_argument("target", help="IP/Hostname (TCP), serieller Port (z.B. COM3) oder '-' für Offline-Befehle")
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"TCP-Port (Default {DEFAULT_PORT})")
-    parser.add_argument("--device-id", "--unit", type=int, default=DEFAULT_UNIT,
-                        help=f"Modbus Device-ID / Unit-ID (Default {DEFAULT_UNIT})")
-    parser.add_argument("--baud", type=int, default=DEFAULT_BAUD,
-                        help=f"Baudrate bei serieller Verbindung (Default {DEFAULT_BAUD})")
-    parser.add_argument("--registers", metavar="FILE", required=True,
-                        help="Pfad zur YAML/JSON Registerdefinition (Pflicht)")
-    parser.add_argument("-v", "--verbose", action="store_true", help="Ausführliche Debug-Ausgaben aktivieren")
+    parser.add_argument('target', help="IP/Hostname (TCP), serieller Port (z.B. COM3) oder '-' für Offline-Befehle")
+    parser.add_argument('--port', type=int, default=DEFAULT_PORT, help=f'TCP-Port (Default {DEFAULT_PORT})')
+    parser.add_argument(
+        '--device-id',
+        '--unit',
+        type=int,
+        default=DEFAULT_UNIT,
+        help=f'Modbus Device-ID / Unit-ID (Default {DEFAULT_UNIT})',
+    )
+    parser.add_argument(
+        '--baud', type=int, default=DEFAULT_BAUD, help=f'Baudrate bei serieller Verbindung (Default {DEFAULT_BAUD})'
+    )
+    parser.add_argument(
+        '--registers', metavar='FILE', required=True, help='Pfad zur YAML/JSON Registerdefinition (Pflicht)'
+    )
+    parser.add_argument('-v', '--verbose', action='store_true', help='Ausführliche Debug-Ausgaben aktivieren')
 
-    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub = parser.add_subparsers(dest='cmd', required=True)
 
-    status = sub.add_parser("status", help="Register auslesen")
+    status = sub.add_parser('status', help='Register auslesen')
     _add_raw_json_args(status)
-    status.add_argument("--group", nargs="+", help="Nur bestimmte Gruppen ausgeben")
-    status.add_argument("--all", action="store_true", help="Alle Gruppen auslesen (auch optionale)")
+    status.add_argument('--group', nargs='+', help='Nur bestimmte Gruppen ausgeben')
+    status.add_argument('--all', action='store_true', help='Alle Gruppen auslesen (auch optionale)')
     _add_watch_arg(status)
 
-    summary = sub.add_parser("summary", help="Wichtigste Werte anzeigen (falls in YAML definiert)")
+    summary = sub.add_parser('summary', help='Wichtigste Werte anzeigen (falls in YAML definiert)')
     _add_raw_json_args(summary)
     _add_watch_arg(summary)
 
-    get = sub.add_parser("get", help="Einzelne Register per Name lesen")
-    get.add_argument("names", nargs="+", help="Namen der Register")
-    get.add_argument("--raw", action="store_true", help="Rohwerte ausgeben")
+    get = sub.add_parser('get', help='Einzelne Register per Name lesen')
+    get.add_argument('names', nargs='+', help='Namen der Register')
+    get.add_argument('--raw', action='store_true', help='Rohwerte ausgeben')
 
-    dump = sub.add_parser("dump", help="Adressbereich roh auslesen")
-    dump.add_argument("start", type=lambda x: int(x, 0), help="Startadresse (dezimal oder 0x...)")
-    dump.add_argument("end", type=lambda x: int(x, 0), help="Endadresse (inklusive)")
+    dump = sub.add_parser('dump', help='Adressbereich roh auslesen')
+    dump.add_argument('start', type=lambda x: int(x, 0), help='Startadresse (dezimal oder 0x...)')
+    dump.add_argument('end', type=lambda x: int(x, 0), help='Endadresse (inklusive)')
     _add_watch_arg(dump)
 
-    sub.add_parser("scan", help="Unit-ID automatisch erkennen")
-    sub.add_parser("groups", help="Verfügbare Registergruppen der YAML anzeigen")
-    sub.add_parser("registers", help="Tabelle aller Register der YAML anzeigen")
-    sub.add_parser("start", help="Ladevorgang starten (Reg. charging_switch = start)")
-    sub.add_parser("stop", help="Ladevorgang stoppen (Reg. charging_switch = stop)")
+    sub.add_parser('scan', help='Unit-ID automatisch erkennen')
+    sub.add_parser('groups', help='Verfügbare Registergruppen der YAML anzeigen')
+    sub.add_parser('registers', help='Tabelle aller Register der YAML anzeigen')
+    sub.add_parser('start', help='Ladevorgang starten (Reg. charging_switch = start)')
+    sub.add_parser('stop', help='Ladevorgang stoppen (Reg. charging_switch = stop)')
 
-    write_cmd = sub.add_parser("set", help="Register schreiben (RW)")
+    write_cmd = sub.add_parser('set', help='Register schreiben (RW)')
     if writable:
-        write_cmd.add_argument("name", choices=writable, help="Register Name")
+        write_cmd.add_argument('name', choices=writable, help='Register Name')
     else:
-        write_cmd.add_argument("name", help="Register Name")
-    write_cmd.add_argument("value", help="Neuer Wert (Zahl, Enum-Name/-Wert oder HH:MM)")
+        write_cmd.add_argument('name', help='Register Name')
+    write_cmd.add_argument('value', help='Neuer Wert (Zahl, Enum-Name/-Wert oder HH:MM)')
 
     return parser
 
@@ -537,7 +541,7 @@ def main(argv: list[str] | None = None) -> int:
     # Die Registerdefinition wird vor dem vollständigen Parsen benötigt,
     # damit "set" die schreibbaren Namen als choices anbieten kann.
     pre = argparse.ArgumentParser(add_help=False)
-    pre.add_argument("--registers", metavar="FILE", required=True)
+    pre.add_argument('--registers', metavar='FILE', required=True)
     known, _unknown = pre.parse_known_args(argv)
 
     try:
@@ -547,55 +551,50 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Fehler beim Laden der Registerdefinition '{known.registers}': {exc}", file=sys.stderr)
         return 2
 
-    regs = norm["registers"]
+    regs = norm['registers']
     writable = sorted(
-        name for name, r in regs.items()
-        if r["access"] == "RW" and not r.get("protected") and r["len"] == 1
+        name for name, r in regs.items() if r['access'] == 'RW' and not r.get('protected') and r['len'] == 1
     )
 
     args = build_parser(writable).parse_args(argv)
-    logging.basicConfig(
-        level=logging.DEBUG if args.verbose else logging.WARNING,
-        format="%(levelname)s: %(message)s",
-    )
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.WARNING, format='%(levelname)s: %(message)s')
 
     # Offline-Befehle (benötigen kein Gerät)
-    if args.cmd == "registers":
+    if args.cmd == 'registers':
         return cmd_registers(regs)
-    if args.cmd == "groups":
+    if args.cmd == 'groups':
         return cmd_groups(norm, regs)
-    if args.target == "-":
-        print("Für diesen Befehl wird eine IP-Adresse oder ein COM-Port benötigt.", file=sys.stderr)
+    if args.target == '-':
+        print('Für diesen Befehl wird eine IP-Adresse oder ein COM-Port benötigt.', file=sys.stderr)
         return 2
 
-    if args.cmd == "scan":
+    if args.cmd == 'scan':
         return cmd_scan(args)
 
     client = GoodWeModbusClient(
-        target=args.target, port=args.port, device_id=args.device_id,
-        baud=args.baud, definition=definition,
+        target=args.target, port=args.port, device_id=args.device_id, baud=args.baud, definition=definition
     )
     try:
-        if args.cmd == "dump":
+        if args.cmd == 'dump':
             return run_dump(client, regs, args.start, args.end, args.watch)
-        if args.cmd == "get":
+        if args.cmd == 'get':
             return cmd_get(client, args)
-        if args.cmd == "summary":
+        if args.cmd == 'summary':
             return cmd_summary(client, args)
-        if args.cmd == "status":
+        if args.cmd == 'status':
             return cmd_status(client, args)
-        if args.cmd in ("start", "stop"):
-            return cmd_write(client, "charging_switch", args.cmd)
-        if args.cmd == "set":
+        if args.cmd in ('start', 'stop'):
+            return cmd_write(client, 'charging_switch', args.cmd)
+        if args.cmd == 'set':
             return cmd_write(client, args.name, args.value)
-        print("Unbekannter Befehl", file=sys.stderr)
+        print('Unbekannter Befehl', file=sys.stderr)
         return 2
     except ValueError as exc:
-        print(f"Fehler: {exc}", file=sys.stderr)
+        print(f'Fehler: {exc}', file=sys.stderr)
         return 2
     finally:
         client.close()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     sys.exit(main())

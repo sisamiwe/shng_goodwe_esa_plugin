@@ -1,0 +1,154 @@
+"""Reading and writing of the goodwe plugin."""
+
+import os
+import unittest
+
+from .. import DEVICE_DEFINITIONS, PLUGIN_DIR
+from ..goodwe_client import GoodWeModbusClient, load_definition, normalize
+from .base import ILLEGAL_DATA_ADDRESS, SERVER_DEVICE_BUSY, FakeModbus, GoodWeTestBase
+
+DEFINITION = {
+    'registers': {
+        'first': {'addr': 100, 'type': 'U16'},
+        'second': {'addr': 101, 'type': 'U16'},
+        'third': {'addr': 102, 'type': 'U16'},
+        'signed': {'addr': 200, 'type': 'S16', 'access': 'RW'},
+        'scaled': {'addr': 201, 'type': 'S16', 'access': 'RW', 'scale': 10},
+        'limited': {'addr': 202, 'type': 'S16', 'access': 'RW', 'range': [-100, 100]},
+        'unsigned': {'addr': 203, 'type': 'U16', 'access': 'RW'},
+    }
+}
+NAMES = ['first', 'second', 'third']
+
+
+def client_with_fake() -> tuple[GoodWeModbusClient, FakeModbus]:
+    """Client of :data:`DEFINITION` talking to a fake device."""
+    client = GoodWeModbusClient('192.0.2.1', definition=DEFINITION)
+    modbus = FakeModbus()
+    client._transport._client = modbus
+    return client, modbus
+
+
+class TestRejectedAddresses(unittest.TestCase):
+    def test_unknown_address_is_not_read_again(self) -> None:
+        client, modbus = client_with_fake()
+        modbus.rejected[101] = ILLEGAL_DATA_ADDRESS
+        decoded, _raw = client.read_names(NAMES)
+        self.assertEqual({'first': 0, 'third': 0}, decoded)
+
+        modbus.reads.clear()
+        client.read_names(NAMES)
+        self.assertFalse([1 for start, count in modbus.reads if start <= 101 < start + count and count == 1])
+
+    def test_temporary_rejection_is_retried(self) -> None:
+        client, modbus = client_with_fake()
+        modbus.words.update({100: 1, 101: 2, 102: 3})
+        modbus.rejected[101] = SERVER_DEVICE_BUSY
+        decoded, _raw = client.read_names(NAMES)
+        self.assertEqual({'first': 1, 'third': 3}, decoded)
+
+        del modbus.rejected[101]
+        decoded, _raw = client.read_names(NAMES)
+        self.assertEqual({'first': 1, 'second': 2, 'third': 3}, decoded)
+
+
+class TestWriting(unittest.TestCase):
+    def test_negative_value_is_written_as_twos_complement(self) -> None:
+        client, modbus = client_with_fake()
+        self.assertTrue(client.write('signed', -500))
+        self.assertTrue(client.write('scaled', '-1.5'))
+        self.assertEqual([(200, 0xFE0C), (201, 0xFFF1)], modbus.writes)
+        decoded, _raw = client.read_names(['signed', 'scaled'])
+        self.assertEqual({'signed': -500, 'scaled': -1.5}, decoded)
+
+    def test_values_outside_the_type_or_range_are_rejected(self) -> None:
+        client, modbus = client_with_fake()
+        for name, value in (('signed', 32768), ('signed', -32769), ('limited', -101), ('unsigned', -1)):
+            with self.subTest(name=name, value=value), self.assertRaises(ValueError):
+                client.write(name, value)
+        self.assertEqual([], modbus.writes)
+
+
+class TestDefinitions(unittest.TestCase):
+    def test_shipped_definitions_load(self) -> None:
+        for filename in DEVICE_DEFINITIONS.values():
+            with self.subTest(filename=filename):
+                definition = normalize(load_definition(os.path.join(PLUGIN_DIR, filename)))
+                self.assertTrue(definition['registers'])
+
+
+class TestPlugin(GoodWeTestBase):
+    ITEMS = """
+    soc:
+        type: num
+        goodwe_register: soc
+    limit:
+        type: num
+        goodwe_register: l1_phase_export_limit
+        goodwe_write: True
+    """
+
+    def test_items_get_the_values_of_the_device(self) -> None:
+        rig, modbus = self.load(self.ITEMS)
+        address = rig.plugin.get_register_infos()['soc'].register
+        modbus.words[address] = 55
+        rig.plugin._reg_next = dict.fromkeys(rig.plugin._reg_next, 0)
+        rig.plugin._poll()
+        rig.plugin._update_item_now(rig.item('soc'), 'soc')
+        self.assertEqual(55, rig.item('soc')())
+
+    def test_item_change_is_written_to_the_device(self) -> None:
+        rig, modbus = self.load(self.ITEMS)
+        rig.item('limit')(-1000, 'test')
+        address = rig.plugin.get_register_infos()['l1_phase_export_limit'].register
+        self.assertEqual([(address, 0x10000 - 1000)], modbus.writes)
+
+
+class TestInverterDefinition(unittest.TestCase):
+    """Values of the shipped inverter definition, after the register table of GoodWe."""
+
+    def setUp(self) -> None:
+        definition = load_definition(os.path.join(PLUGIN_DIR, DEVICE_DEFINITIONS['INVERTER']))
+        self.client = GoodWeModbusClient('192.0.2.1', definition=definition)
+        self.modbus = FakeModbus()
+        self.client._transport._client = self.modbus
+
+    def test_scaled_settings_are_written_in_their_unit(self) -> None:
+        for name, value, word in (
+            ('battery1_charge_voltage_max', 450, 4500),
+            ('battery1_charge_current_max', 25, 250),
+            ('battery1_discharge_current_max', 25, 250),
+            ('start_charge_soc', 20, 200),
+            ('stop_charge_soc', 80, 800),
+            ('export_power_limit_parameter_47510', 15000, 15000),
+            ('ems_power_set_47512', 15000, 15000),
+        ):
+            with self.subTest(name=name):
+                self.assertTrue(self.client.write(name, value))
+                self.assertEqual((self.client.regs[name]['addr'], word), self.modbus.writes[-1])
+
+    def test_values_outside_the_range_are_rejected(self) -> None:
+        for name, value in (
+            ('battery1_charge_current_max', 301),
+            ('battery1_soc_under_min', 101),
+            ('export_power_limit_parameter_47510', -1),
+            ('ems_power_mode_47511', 13),
+            ('export_power_limit_parameter_47510', 15001),
+            ('ems_power_set_47512', 15001),
+        ):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.client.write(name, value)
+        self.assertEqual([], self.modbus.writes)
+
+    def test_ems_mode_is_written_by_name_or_number(self) -> None:
+        self.client.write('ems_power_mode_47511', 'charge_battery')
+        self.client.write('ems_power_mode_47511', 1)
+        self.assertEqual([(47511, 11), (47511, 1)], self.modbus.writes)
+
+    def test_temperatures_are_signed(self) -> None:
+        address = self.client.regs['bms_package_temperature']['addr']
+        for word, expected in ((0xFFCE, -5.0), (215, 21.5), (0xFFFF, None)):
+            with self.subTest(word=word):
+                self.modbus.words[address] = word
+                decoded, _raw = self.client.read_names(['bms_package_temperature'])
+                self.assertEqual(expected, decoded['bms_package_temperature'])
