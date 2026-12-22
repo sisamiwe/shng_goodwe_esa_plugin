@@ -68,8 +68,8 @@ parameters:
         type: int
         default: 60
         description:
-            de: 'Standard-Aktualisierungsintervall der Items in Sekunden (gilt fuer Items ohne goodwe_read_cycle). Zugleich Obergrenze des Bus-Lesezyklus: jedes Register spaetestens alle poll_cycle Sekunden gelesen - schneller, wenn ein gekoppeltes Item ein kuerzeres goodwe_read_cycle hat, nie schneller als der read_cycle des Registers.'
-            en: 'Default item update interval in seconds (used for items without goodwe_read_cycle). Also the upper bound of the bus read cycle: every register is read at most poll_cycle seconds apart - faster when a bound item has a shorter goodwe_read_cycle, never faster than the register read_cycle.'
+            de: 'Lesezyklus in Sekunden fuer Items ohne goodwe_read_cycle. Ein Register wird so oft gelesen, wie es das schnellste daran gekoppelte Item verlangt, nie schneller als der read_cycle des Registers.'
+            en: 'Read cycle in seconds for items without goodwe_read_cycle. A register is read as often as the fastest item bound to it asks for, never faster than the register read_cycle.'
 
     read_all_at_init:
         type: bool

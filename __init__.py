@@ -83,15 +83,12 @@ class GoodWeESA(SmartPlugin):
     ``CHARGER`` -> ``registers_charger.yaml``) and used by the generic
     ``GoodWeModbusClient`` from ``goodwe_client.py``. Items reference
     a register with the attribute ``goodwe_register`` (the register name from
-    the YAML). Reading and item updates run on **separate cadences**: every
-    readable register is refreshed on the bus at least every ``poll_cycle``
-    seconds (and at least as often as the fastest item bound to it), but never
-    faster than the register's own ``read_cycle`` minimum; the client plans the
-    due registers into the minimum number of Modbus blocks. Each item, however,
-    is only pushed the (cached) value on its own ``goodwe_read_cycle``, so a
-    slow item does not slow down the register reads and vice versa. With
-    ``read_all_at_init`` one initial pass reads and fills
-    everything. Writing is done back through the generic client for items
+    the YAML). A register is read as often as the fastest item bound to it asks
+    for (``goodwe_read_cycle``, default ``poll_cycle``), never faster than the
+    register's own ``read_cycle`` minimum; all its items are updated with each
+    read. The client plans the due registers into the minimum number of Modbus
+    blocks. With ``read_all_at_init`` all bound registers are read at startup.
+    Writing is done back through the generic client for items
     flagged ``goodwe_write``.
     """
 
@@ -205,14 +202,12 @@ class GoodWeESA(SmartPlugin):
         self.connect()
         self.alive = True
 
-        # plan how often each register is read on the bus (>= poll_cycle) and
-        # derive the central bus tick from that; item updates stay on their own
-        # per-item cycle.
+        # plan how often each register is read and derive the bus tick from that
         self._build_read_schedule()
 
         self._initial_fill()
 
-        # single poll job: refresh the due registers, then update the due items
+        # single poll job: read the due registers and update their items
         self.scheduler_add(self.get_fullname() + '_poll', self.poll_device, cycle=self._cycle)
 
         if self._reconnect_cycle > 0:
@@ -223,49 +218,20 @@ class GoodWeESA(SmartPlugin):
             self._pause_item(False, self.get_fullname())
 
     def _build_read_schedule(self):
-        """Plan the bus read interval for every readable register.
+        """Set the read interval of every register bound to a readable item.
 
-        Reading runs on its own cadence, decoupled from the item updates:
-
-        - every register bound to a readable item is read **at least** every
-          ``poll_cycle`` seconds and **at least** as often as the fastest item
-          bound to it (so those items always see a value read within their
-          cycle), but
-        - **never faster** than the register's ``read_cycle`` minimum.
-
-        The central bus tick ``self._cycle`` is the smallest resulting register
-        interval, so every due register is picked up in time.
+        A register is read as often as the fastest item bound to it asks for. ``parse_item``
+        already raised item cycles to the register's ``read_cycle`` minimum. The bus tick
+        ``self._cycle`` is the smallest interval, so every due register is picked up in time.
         """
-        fastest = {}  # register name -> fastest readable item cycle
-        # Use the SmartPlugin item API filter to get only the readable, register-
-        # bound items (the optional pause item has no ``readable`` key and is
-        # excluded by the framework filter automatically).
-        for item in self.get_item_list('readable', True):
-            entry = self.get_item_config(item)
-            if entry['cycle'] > 0:
-                name = entry['name']
-                if name not in fastest or entry['cycle'] < fastest[name]:
-                    fastest[name] = entry['cycle']
-
         reg_cycle = {}
-        for name, item_cycle in fastest.items():
-            info = self._infos.get(name)
-            floor = _parse_read_cycle(info.get('read_cycle')) if info is not None else None
-            interval = min(self._poll_cycle, item_cycle)
-            if floor is not None:
-                interval = max(interval, floor)
-            reg_cycle[name] = max(1.0, interval)
+        for _item, entry in self._readable_entries():
+            name = entry['name']
+            reg_cycle[name] = max(1, min(entry['cycle'], reg_cycle.get(name, entry['cycle'])))
 
         self._reg_cycle = reg_cycle
-        if reg_cycle:
-            self._cycle = max(1, int(min(reg_cycle.values())))
-        else:
-            self._cycle = self._poll_cycle
-        self.logger.info(
-            'Lesezyklus {} s ueber {} Register (poll_cycle {} s, kuerzestes Register-Intervall {} s)'.format(
-                self._cycle, len(reg_cycle), self._poll_cycle, round(min(reg_cycle.values())) if reg_cycle else 'n/a'
-            )
-        )
+        self._cycle = int(min(reg_cycle.values(), default=self._poll_cycle))
+        self.logger.info('Lesezyklus {} s ueber {} Register'.format(self._cycle, len(reg_cycle)))
 
     def stop(self):
         """Stop method for the plugin: disconnect and remove all jobs."""
@@ -338,7 +304,6 @@ class GoodWeESA(SmartPlugin):
         entry = {
             'name': name,
             'cycle': cycle,
-            'nexttime': 0.0,
             'writable': writable,
             'readable': not info.get('no_read'),
             'raw': bool(self.get_iattr_value(item.conf, 'goodwe_raw', False)),
@@ -359,11 +324,6 @@ class GoodWeESA(SmartPlugin):
     # ------------------------------------------------------------------
     # item helpers (built on the SmartPlugin item API: add_item / get_item_config)
     #
-    # NOTE: get_item_config() returns the *live* reference to the dict stored in
-    # the framework's ``_plg_item_dict`` (add_item() keeps ``dict(config_data)``).
-    # The scheduling state below (``entry["nexttime"]``) is therefore mutated in
-    # place on purpose - those changes persist for the lifetime of the item and
-    # are seen by every later get_item_config() call.
     # ------------------------------------------------------------------
 
     def get_bound_items(self):
@@ -469,49 +429,33 @@ class GoodWeESA(SmartPlugin):
         return [(item, self.get_item_config(item)) for item in self.get_item_list('readable', True)]
 
     def _initial_fill(self):
-        """Arm the register / item schedules on startup.
+        """Arm the read schedule on startup.
 
-        The registers are due at once, the items once their own cycle has elapsed. With
-        ``read_all_at_init`` the registers bound to items are read right away and every
-        item is set, instead of after its first cycle.
+        Every register is read after its own cycle. With ``read_all_at_init`` all registers
+        bound to items are read right away, so every item is set at once.
         """
         now = time.monotonic()
-        self._reg_next = dict.fromkeys(self._reg_cycle, now)
-        for _item, entry in self._readable_entries():
-            entry['nexttime'] = now + entry['cycle']
+        self._reg_next = {
+            name: now if self._read_all_at_init else now + cycle for name, cycle in self._reg_cycle.items()
+        }
         if self._read_all_at_init:
             self._poll()
-            for item, entry in self._readable_entries():
-                self._write_item(item, entry)
 
     def _poll(self):
-        """Bus tick: refresh the registers that are due, then update due items.
+        """Bus tick: read the registers that are due and update their items.
 
-        Register reads and item updates run on separate schedules. A register is
-        read once its ``self._reg_cycle`` has elapsed (at least every
-        ``poll_cycle``); a failed read leaves it due so it is retried on the next
-        tick. Items are only pushed the (cached) value once their own
-        ``goodwe_read_cycle`` has elapsed.
+        A failed read leaves the registers due, so they are retried on the next tick.
         """
         if not self.alive:
             return
         now = time.monotonic()
 
-        due_regs = [name for name, nxt in self._reg_next.items() if now >= nxt]
-        if due_regs and self._bus_read(lambda: self.client.read_names(due_regs)) is not None:
-            for name in due_regs:
-                self._reg_next[name] = now + self._reg_cycle[name]
-
-        for item, entry in self._readable_entries():
-            # ``entry`` is the live config_data reference (see item helpers note);
-            # writing ``nexttime`` here persists it for the item's lifetime.
-            nexttime = entry.get('nexttime')
-            if not nexttime:
-                # not armed yet (item appeared after startup) -> arm it
-                entry['nexttime'] = now + entry['cycle']
-            elif now >= nexttime:
-                entry['nexttime'] = now + entry['cycle']
-                self._write_item(item, entry)
+        due = [name for name, nxt in self._reg_next.items() if now >= nxt]
+        if not due or self._bus_read(lambda: self.client.read_names(due)) is None:
+            return
+        for name in due:
+            self._reg_next[name] = now + self._reg_cycle[name]
+        self._update_items(due)
 
     def _bus_read(self, read):
         """Execute a bus read under lock with connection handling.
@@ -535,21 +479,17 @@ class GoodWeESA(SmartPlugin):
                 return None
             return result
 
-    def _write_item(self, item, entry):
-        """Push the client-cached value (decoded or raw) of one item to the item."""
+    def _update_items(self, names):
+        """Push the client-cached values to all items bound to one of the registers ``names``."""
         if self.client is None:
             return
-        source = self.client.data_raw if entry['raw'] else self.client.data
-        if entry['name'] in source:
-            self._set_item_value(item, source[entry['name']])
-
-    def _update_item_now(self, item, name):
-        """Force a single item update (used after a write / read back)."""
-        entry = self.get_item_config(item)
-        if not entry.get('readable') or entry.get('name') != name:
-            return
-        entry['nexttime'] = time.monotonic() + entry['cycle']
-        self._write_item(item, entry)
+        names = set(names)
+        for item, entry in self._readable_entries():
+            if entry['name'] not in names:
+                continue
+            source = self.client.data_raw if entry['raw'] else self.client.data
+            if entry['name'] in source:
+                self._set_item_value(item, source[entry['name']])
 
     def _set_item_value(self, item, value):
         """Update an item with the plugin as caller to avoid write-back loops."""
@@ -644,9 +584,7 @@ class GoodWeESA(SmartPlugin):
         if result is None:
             return
 
-        for item in self.get_bound_items():
-            if self.get_item_config(item)['name'] == name:
-                self._update_item_now(item, name)
+        self._update_items([name])
 
     # ------------------------------------------------------------------
     # plugin interface (web interface / plugin functions)

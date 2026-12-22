@@ -23,14 +23,12 @@ Die Unit-ID ist je nach Gerät typischerweise ``247``.
 Funktionsweise
 --------------
 
-Das Plugin nutzt eine Verbindung je Gerät und liest nur die Register, an die Items gebunden sind. Jedes dieser
-Register wird mindestens alle ``poll_cycle`` Sekunden gelesen, häufiger, wenn ein Item ein kürzeres
-``goodwe_read_cycle`` hat, aber nie häufiger als in der Registerdatei mit ``read_cycle`` vorgegeben. Benachbarte
-Register werden zu wenigen Blockabfragen zusammengefasst.
-
-Ein Item erhält den zuletzt gelesenen Wert in seinem eigenen Takt (``goodwe_read_cycle``, ohne Angabe
-``poll_cycle``). Mit ``read_all_at_init: True`` werden beim Start die an Items gebundenen Register sofort gelesen
-und alle Items gesetzt.
+Das Plugin nutzt eine Verbindung je Gerät und liest nur die Register, an die Items gebunden sind. Ein Register wird
+so oft gelesen, wie es das schnellste daran gebundene Item verlangt (``goodwe_read_cycle``, ohne Angabe
+``poll_cycle``), aber nie häufiger als in der Registerdatei mit ``read_cycle`` vorgegeben. Nach jedem Lesen
+erhalten alle Items des Registers den Wert. Benachbarte Register werden zu wenigen Blockabfragen
+zusammengefasst. Mit ``read_all_at_init: True`` werden beim Start die an Items gebundenen Register sofort
+gelesen.
 
 Kennt das Gerät eine Adresse nicht (Modbus-Fehlercode 2), wird sie bis zum Neustart des Plugins nicht mehr
 gelesen. Bei anderen Fehlercodes, etwa wenn das Gerät beschäftigt ist, versucht das Plugin es beim nächsten

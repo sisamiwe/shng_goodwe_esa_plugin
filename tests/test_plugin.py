@@ -108,8 +108,26 @@ class TestPlugin(GoodWeTestBase):
         modbus.words[address] = 55
         rig.plugin._reg_next = dict.fromkeys(rig.plugin._reg_next, 0)
         rig.plugin._poll()
-        rig.plugin._update_item_now(rig.item('soc'), 'soc')
         self.assertEqual(55, rig.item('soc')())
+
+    def test_register_is_read_at_the_cycle_of_its_fastest_item_and_updates_all(self) -> None:
+        rig, modbus = self.load("""
+            fast:
+                type: num
+                goodwe_register: soc
+                goodwe_read_cycle: 5
+            slow:
+                type: num
+                goodwe_register: soc
+                goodwe_read_cycle: 90
+            """)
+        self.assertEqual({'soc': 5}, rig.plugin._reg_cycle)
+        modbus.words[rig.plugin.get_register_infos()['soc']['addr']] = 55
+        rig.plugin._poll()
+        self.assertEqual(0, rig.item('fast')())
+        rig.plugin._reg_next = dict.fromkeys(rig.plugin._reg_next, 0)
+        rig.plugin._poll()
+        self.assertEqual((55, 55), (rig.item('fast')(), rig.item('slow')()))
 
     def test_read_all_at_init_reads_the_bound_registers_and_sets_the_items(self) -> None:
         rig, modbus = self.load(self.ITEMS, read_all_at_init=True)
