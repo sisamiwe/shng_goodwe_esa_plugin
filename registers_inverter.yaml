@@ -1033,6 +1033,14 @@ registers:
     group: energy
     note: Accumulated operation hours from installation date
     read_cycle: 1s
+  inverter_energy_export_total:
+    addr: 35195
+    type: U32
+    scale: 10
+    unit: kWh
+    group: energy
+    note: Accumulated exporting energy of the inverter (e_total_exp)
+    read_cycle: 1s
   energy_sell_day:
     addr: 35199
     type: U16
