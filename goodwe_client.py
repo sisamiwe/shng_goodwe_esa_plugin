@@ -865,7 +865,8 @@ class GoodWeModbusClient:
         fehlen; None bei Verbindungsfehler
 
         """
-        need = [a for a in range(start, end + 1) if a not in self._transport.bad_addresses]
+        skip = self._unreadable_addresses()
+        need = [a for a in range(start, end + 1) if a not in skip]
         return self._read_words(need)
 
     # ------------------------------------------------------------------
@@ -902,6 +903,14 @@ class GoodWeModbusClient:
                 return name
         return None
 
+    def _unreadable_addresses(self) -> set[int]:
+        """Adressen, die nie gelesen werden duerfen, auch nicht beim Ueberbruecken einer Luecke.
+
+        Das sind die vom Geraet abgelehnten Adressen und die der ``no_read``-Register.
+        """
+        no_read = {a for r in self.regs.values() if r.get('no_read') for a in range(r['addr'], r['addr'] + r['len'])}
+        return no_read | self._transport.bad_addresses
+
     def _addresses_of(self, names) -> list[int]:
         """Alle Wortadressen der genannten Register sammeln.
 
@@ -909,12 +918,12 @@ class GoodWeModbusClient:
         :return: sortierte Liste der Adressen ohne bekannte Fehladressen
 
         """
-        bad = self._transport.bad_addresses
+        skip = self._unreadable_addresses()
         addresses = set()
         for name in names:
             reg = self.regs[name]
             addresses.update(range(reg['addr'], reg['addr'] + reg['len']))
-        return sorted(addresses - bad)
+        return sorted(addresses - skip)
 
     def _read_words(self, addresses: list[int]) -> dict[int, int] | None:
         """Adressen als geplante Blocke lesen.
@@ -925,7 +934,7 @@ class GoodWeModbusClient:
 
         """
         words: dict[int, int] = {}
-        for start, count in plan_blocks(addresses, self._transport.bad_addresses):
+        for start, count in plan_blocks(addresses, self._unreadable_addresses()):
             if not self._transport.read_into(start, count, words):
                 self.close()
                 return None

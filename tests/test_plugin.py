@@ -69,6 +69,21 @@ class TestWriting(unittest.TestCase):
         self.assertEqual([], modbus.writes)
 
 
+class TestNoRead(unittest.TestCase):
+    def test_write_only_register_is_never_part_of_a_read(self) -> None:
+        # reading charging_switch of the charger stops a running charge
+        definition = load_definition(os.path.join(PLUGIN_DIR, DEVICE_DEFINITIONS['CHARGER']))
+        client = GoodWeModbusClient('192.0.2.1', definition=definition)
+        modbus = FakeModbus()
+        client._transport._client = modbus
+        switch = client.regs['charging_switch']['addr']
+        names = [name for name, reg in client.regs.items() if not reg.get('no_read')]
+        client.read_names(names)
+        client.read_range(switch - 10, switch + 10)
+        self.assertTrue(modbus.reads)
+        self.assertFalse([(a, n) for a, n in modbus.reads if a <= switch < a + n])
+
+
 class TestDefinitions(unittest.TestCase):
     def test_shipped_definitions_load(self) -> None:
         for filename in DEVICE_DEFINITIONS.values():
