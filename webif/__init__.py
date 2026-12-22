@@ -93,12 +93,12 @@ class WebInterface(SmartPluginWebIf):
                         'key': key,
                         'group': group,
                         'label': label,
-                        'name': info.name,
-                        'register': info.register,
-                        'type': info.type,
-                        'scale': info.scale,
-                        'unit': info.unit,
-                        'writable': info.writable,
+                        'name': key,
+                        'register': info['addr'],
+                        'type': info['type'],
+                        'scale': info['scale'],
+                        'unit': info.get('unit', ''),
+                        'writable': info['access'] == 'RW' and not info.get('protected') and info['len'] == 1,
                         'value': values.get(key),
                         'raw': raw_values.get(key),
                     }
@@ -117,15 +117,15 @@ class WebInterface(SmartPluginWebIf):
             info = infos.get(key)
             readable = bool(cfg.get('readable', True))
             writable = bool(cfg.get('writable'))
-            group = info.group if info else '-'
+            group = (info.get('group') or 'other') if info else '-'
             rows.append(
                 {
                     'path': prop.path,
                     'type': prop.type,
                     'register': key or '-',
-                    'addr': info.register if info else '-',
+                    'addr': info['addr'] if info else '-',
                     'group': labels.get(group, group),
-                    'unit': info.unit if info else '',
+                    'unit': info.get('unit', '') if info else '',
                     'cycle': int(cfg.get('cycle') or 0) or '-',
                     'rw': 'R/W' if (readable and writable) else ('W' if writable else ('R' if readable else '-')),
                     'value': _fmt_value(prop.value),

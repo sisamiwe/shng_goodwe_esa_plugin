@@ -28,48 +28,6 @@ groups:
   bms_raw: BMS-1-Rohdaten (Pass Information)
   bms2_raw: BMS-2-Rohdaten (Pass Information)
   other: Sonstiges
-default_groups:
-- info
-- status
-- pv
-- grid
-- load
-- battery
-- bms
-- bms2
-- energy
-- meter
-- temps
-- dc_bus
-- faults
-- diag
-- comm
-summary:
-- work_mode
-- grid_mode
-- pv_total_power
-- total_inverter_power
-- ac_active_power
-- meter_total_active_power
-- total_load_power
-- total_back_up_load_power
-- battery1_mode
-- battery1_power
-- battery1_voltage
-- battery1_current
-- soc
-- bms_soh
-- bms_package_temperature
-- pv_energy_day
-- pv_energy_total
-- energy_sell_day
-- energy_buy_day
-- energy_load_day
-- energy_charge_day
-- energy_discharge_day
-- air_temperature
-- error_message
-- warning_code
 enums:
   ems_mode:
     1: auto

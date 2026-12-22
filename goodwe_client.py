@@ -1,17 +1,11 @@
 #!/usr/bin/env python3
 """Universeller Modbus-Bibliotheksclient für GoodWe-Geräte (Inverter & Wallbox).
 
-Voraussetzung: ``pip install pymodbus ruamel.yaml`` (für serielle Geräte zusätzlich ``pyserial``)
+Voraussetzung: ``pip install pymodbus ruamel.yaml``
 
-Dieses Modul ist die **Bibliothek** (genutzt vom SmartHomeNG-Plugin
-``goodwe``): ``GoodWeModbusClient`` liest/schreibt Register anhand
-einer YAML/JSON-Registerdefinition und hält die letzten Werte in ``data``
-(dekodiert) und ``data_raw`` (Rohwerte) bereit.
-
-Das zugehörige **CLI-Werkzeug** (status/summary/get/set/dump/scan/...) liegt in
-``goodwe_cli.py``::
-
-    python goodwe_cli.py 192.168.2.18 --unit 247 --registers registers_inverter.yaml status
+Dieses Modul ist die **Bibliothek** des SmartHomeNG-Plugins ``goodwe``: ``GoodWeModbusClient``
+liest/schreibt Register über Modbus TCP anhand einer YAML/JSON-Registerdefinition und hält die
+letzten Werte in ``data`` (dekodiert) und ``data_raw`` (Rohwerte) bereit.
 
 Aufbau des Moduls
 -----------------
@@ -40,7 +34,6 @@ _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_PORT = 502
 DEFAULT_UNIT = 247
-DEFAULT_BAUD = 9600
 DEFAULT_TIMEOUT = 2.0
 
 #: Modbus-Fehlercode "illegal data address": nur dieser sperrt eine Adresse dauerhaft
@@ -50,8 +43,6 @@ ILLEGAL_DATA_ADDRESS = 2
 MAX_SPAN = 60
 #: Adresslücken bis zu dieser Größe werden in denselben Block mitgelesen
 MAX_GAP = 4
-#: max. Größe eines Bereichs für den ``dump``-Befehl
-MAX_DUMP_SPAN = 400
 
 #: Typische "kein Wert"-Muster je Registertyp
 NULL_SENTINELS = {'U16': 0xFFFF, 'S16': -0x8000, 'U32': 0xFFFFFFFF, 'S32': -0x80000000, 'U64': 0xFFFFFFFFFFFFFFFF}
@@ -92,10 +83,6 @@ GROUP_ORDER = [
 #: Registerlänge in Wörtern, falls die Definition sie nicht angibt
 DEFAULT_LEN = {'U32': 2, 'S32': 2, 'FLOAT': 2, 'U64': 4, 'TIME': 3}
 
-#: Kandidaten und Testadressen für die Unit-ID-Erkennung (Wallbox / Inverter)
-SCAN_DEVICE_IDS = (247, 1, 2, 3, 0, 255)
-SCAN_PROBE_ADDRESSES = (10017, 35187)
-
 
 # ======================================================================
 # 2. Registerdefinition: Laden und Normalisieren
@@ -110,8 +97,7 @@ def load_definition(path: str) -> dict[str, Any]:
 
     :param path: Pfad zur Definitionsdatei
     :return: rohe Definitionsdaten (Dict mit ``registers``, optional
-    ``groups``, ``enums``, ``bitfields``, ``blocks``, ``summary``,
-    ``default_groups``)
+    ``groups``, ``enums``, ``bitfields``)
     :raises FileNotFoundError: wenn die Datei nicht existiert
     :raises ValueError: bei ungueltiger YAML-/JSON-Syntax
 
@@ -131,14 +117,10 @@ def normalize(defn: dict[str, Any]) -> dict[str, Any]:
     ``enum``-/``bits``-Referenzen auf die Bloecke ``enums``/``bitfields`` auf
     und validiert:
 
-    - kein ``no_read``-Register darf in einem festen Leseblock liegen,
-    - jede ``summary``-Referenz muss ein bekanntes Register nennen.
 
     :param defn: rohe Definition (z. B. aus :func:`load_definition`)
     :return: neue, gepruefte Definition mit vollstaendig geparsten
     Registern; die Vorlage wird nicht veraendert
-    :raises ValueError: bei Block/no_read-Konflikt oder unbekanntem
-    ``summary``-Register
     :raises KeyError: bei Registern ohne Pflichtfeld ``type`` oder ``addr``
 
     """
@@ -150,12 +132,6 @@ def normalize(defn: dict[str, Any]) -> dict[str, Any]:
     regs = {
         name: _normalize_register(name, reg, enums, bitfields, nulls) for name, reg in defn.get('registers', {}).items()
     }
-
-    blocks = defn.get('blocks', [])
-    _check_no_read_in_blocks(regs, blocks)
-    for name in defn.get('summary', []):
-        if name not in regs:
-            raise ValueError(f"summary: unbekanntes Register '{name}'")
 
     defn['registers'] = regs
     return defn
@@ -193,38 +169,9 @@ def _normalize_register(
     return reg
 
 
-def _check_no_read_in_blocks(regs: dict[str, dict[str, Any]], blocks: list[dict[str, Any]]) -> None:
-    """Sicherheitsnetz: feste Leseblocke duerfen keine ``no_read``-Register beruehren.
-
-    :param regs: alle normalisierten Register
-    :param blocks: feste Blockdefinitionen der Definition (``start``/``count``)
-    :raises ValueError: wenn ein Blockbereich ein ``no_read``-Register enthaelt
-
-    """
-    for reg in regs.values():
-        if not reg.get('no_read'):
-            continue
-        for block in blocks:
-            if block['start'] <= reg['addr'] < block['start'] + block['count']:
-                raise ValueError(
-                    f'Block {block["start"]}+{block["count"]} würde no_read-Register '
-                    f'{reg["name"]} ({reg["addr"]}) lesen'
-                )
-
-
 # ======================================================================
 # 3. Dekodieren und Kodieren
 # ======================================================================
-
-
-def is_serial_target(target: str) -> bool:
-    """Erkennt serielle Zielangaben (Modbus RTU).
-
-    :param target: Zielangabe (IP/Hostname oder serieller Port)
-    :return: True fuer COM-Port, ``/dev/...``-Device oder ``serial:``-Praefix
-
-    """
-    return bool(re.match(r'^(COM\d+|/dev/\S+|serial:.+)$', target, re.I))
 
 
 def _decode_str(words: list[int]) -> str:
@@ -455,27 +402,19 @@ class ModbusTransport:
     """
 
     def __init__(
-        self,
-        target: str,
-        port: int = DEFAULT_PORT,
-        device_id: int = DEFAULT_UNIT,
-        baud: int = DEFAULT_BAUD,
-        timeout: float = DEFAULT_TIMEOUT,
+        self, target: str, port: int = DEFAULT_PORT, device_id: int = DEFAULT_UNIT, timeout: float = DEFAULT_TIMEOUT
     ) -> None:
         """Transport fuer ein GoodWe-Gerat anlegen (noch ohne Verbindung).
 
-        :param target: IP/Hostname (TCP) oder serieller Port (COM3, /dev/...,
-        serial:...)
+        :param target: IP-Adresse oder Hostname
         :param port: TCP-Port
         :param device_id: Modbus-Unit-/Device-ID
-        :param baud: Baudrate fuer serielle Verbindungen
         :param timeout: Timeout in Sekunden pro Modbus-Aufruf
 
         """
         self._target = target
         self._port = port
         self._device_id = device_id
-        self._baud = baud
         self._timeout = timeout
         self._client: Any = None
         self._lock = threading.Lock()
@@ -519,26 +458,19 @@ class ModbusTransport:
                 finally:
                     self._client = None
 
+    # ------------------------------------------------------------------
+    # Rohzugriffe
+    # ------------------------------------------------------------------
+
     def _create_client(self):
-        """pymodbus-Client passend zum Ziel anlegen (TCP oder seriell).
+        """pymodbus-TCP-Client anlegen.
 
         :return: noch nicht verbundener pymodbus-Client
 
         """
-        if is_serial_target(self._target):
-            from pymodbus.client import ModbusSerialClient
-
-            device = re.sub(r'^serial:', '', self._target, flags=re.I)
-            return ModbusSerialClient(
-                port=device, baudrate=self._baud, bytesize=8, parity='N', stopbits=1, timeout=self._timeout
-            )
         from pymodbus.client import ModbusTcpClient
 
         return ModbusTcpClient(self._target, port=self._port, timeout=self._timeout, retries=1)
-
-    # ------------------------------------------------------------------
-    # Rohzugriffe
-    # ------------------------------------------------------------------
 
     def _call(self, func: Callable, *args: Any, **kwargs: Any):
         """pymodbus-Aufruf mit Unit-ID ausfuehren.
@@ -554,12 +486,11 @@ class ModbusTransport:
         except TypeError:
             return func(*args, **kwargs, slave=self._device_id)
 
-    def read_block(self, address: int, count: int, quiet: bool = False) -> tuple[str, list[int] | None]:
+    def read_block(self, address: int, count: int) -> tuple[str, list[int] | None]:
         """Ein zusammenhaengendes Wortstueck lesen.
 
         :param address: Startadresse
         :param count: Anzahl Woerter
-        :param quiet: keine Warn-/Debug-Ausgabe bei Ablehnung oder Fehler
         :return: ``("ok", Woerterliste)`` | ``("addr", None)`` wenn das Geraet
         die Adresse nicht kennt | ``("rejected", None)`` bei einem anderen
         Fehlercode (z. B. busy) | ``("io", None)`` bei Verbindungs-/Laufzeitfehler
@@ -571,18 +502,13 @@ class ModbusTransport:
             try:
                 result = self._call(self._client.read_holding_registers, address, count=count)
             except Exception as exc:
-                if not quiet:
-                    _LOGGER.warning('Lese-Exception bei %d: %s', address, exc)
+                _LOGGER.warning('Lese-Exception bei %d: %s', address, exc)
                 return 'io', None
             if result.isError():
                 if hasattr(result, 'exception_code'):
-                    if not quiet:
-                        _LOGGER.debug(
-                            'Adresse %d count=%d abgelehnt (Exception %s)', address, count, result.exception_code
-                        )
+                    _LOGGER.debug('Adresse %d count=%d abgelehnt (Exception %s)', address, count, result.exception_code)
                     return ('addr' if result.exception_code == ILLEGAL_DATA_ADDRESS else 'rejected'), None
-                if not quiet:
-                    _LOGGER.warning('Keine Antwort bei %d count=%d: %s', address, count, result)
+                _LOGGER.warning('Keine Antwort bei %d count=%d: %s', address, count, result)
                 return 'io', None
             return 'ok', list(result.registers)
 
@@ -682,9 +608,9 @@ class GoodWeModbusClient:
     gemäß Typ, Skalierung, Enum und Bitfeld. Die letzten Ergebnisse stehen in
     ``data`` (dekodiert) und ``data_raw`` (Rohwerte).
 
-    ``read_all()`` und ``read_names()`` liefern dekodierten Wert und Rohwert
+    ``read_names()`` liefern dekodierten Wert und Rohwert
     aus ein- und demselben Lesevorgang (empfohlene API, nutzt das Plugin).
-    ``read_registers_by_names()`` und ``read_all_blocks()`` geben dagegen nur
+    ``read_registers_by_names()`` gibt dagegen nur
     eine der beiden Wertewelten zurück (genutzt vom CLI).
     """
 
@@ -693,29 +619,24 @@ class GoodWeModbusClient:
         target: str,
         port: int = DEFAULT_PORT,
         device_id: int = DEFAULT_UNIT,
-        baud: int = DEFAULT_BAUD,
         definition: dict[str, Any] | None = None,
         timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
         """Client fuer ein GoodWe-Gerat mit gegebener Registerdefinition anlegen.
 
-        :param target: IP/Hostname (TCP) oder serieller Port
+        :param target: IP-Adresse oder Hostname
         :param port: TCP-Port
         :param device_id: Modbus-Unit-/Device-ID
-        :param baud: Baudrate fuer serielle Verbindungen
         :param definition: rohe Registerdefinition (Dict, siehe
         :func:`load_definition`); wird normalisiert
         :param timeout: Sekunden pro Modbus-Aufruf
 
         """
-        self._transport = ModbusTransport(target, port=port, device_id=device_id, baud=baud, timeout=timeout)
+        self._transport = ModbusTransport(target, port=port, device_id=device_id, timeout=timeout)
 
         normalized = normalize(definition or {})
         self.regs: dict[str, dict[str, Any]] = normalized.get('registers', {})
-        self.blocks: list[dict[str, Any]] = normalized.get('blocks', [])
         self.groups: dict[str, str] = normalized.get('groups', {})
-        self.default_groups: list[str] = normalized.get('default_groups', [])
-        self.summary_keys: list[str] = normalized.get('summary', [])
 
         #: dekodierter letzter Wert je Registernname
         self.data: dict[str, Any] = {}
@@ -745,30 +666,6 @@ class GoodWeModbusClient:
     # ------------------------------------------------------------------
     # Lesen: bevorzugte API (ein Durchlauf -> decoded und raw)
     # ------------------------------------------------------------------
-
-    def read_all(self) -> tuple[dict[str, Any], dict[str, Any]] | None:
-        """Alle lesbaren Register in Blocken lesen.
-
-        Bei festen ``blocks:`` (Wallbox) werden diese verwendet, sonst werden
-        alle Adressen der lesbaren Register dynamisch zu Blocken geplant.
-        Fuellt ``data``/``data_raw``.
-
-        :return: ``(decoded, raw)`` beider Wertewelten; None bei
-        Verbindungsfehler bzw. fehlgeschlagenem ``required``-Block
-
-        """
-        if self.blocks:
-            words = self._read_fixed_blocks()
-        else:
-            readable = [n for n, r in self.regs.items() if not r.get('no_read')]
-            words = self._read_words(self._addresses_of(readable))
-        if words is None:
-            return None
-
-        decoded, rawv = self._decode(words, self.regs.keys())
-        self.data.update(decoded)
-        self.data_raw.update(rawv)
-        return decoded, rawv
 
     def read_names(self, names: list[str]) -> tuple[dict[str, Any], dict[str, Any]] | None:
         """Die genannten Register in Blocken lesen - decoded und raw in einem Durchlauf.
@@ -831,43 +728,6 @@ class GoodWeModbusClient:
             return None
         decoded, rawv = result
         return (rawv if raw else decoded).get(name)
-
-    def read_all_blocks(self, raw: bool = False, groups: set[str] | list[str] | None = None) -> dict[str, Any] | None:
-        """Alle Register einer Gruppenauswahl (Standard: ``default_groups``) lesen.
-
-        Feste ``blocks:`` werden als Ganzes gelesen; sonst werden die Adressen
-        der getroffenen Register dynamisch geplant. Fuellt ``data``.
-
-        :param raw: Rohwerte statt der dekodierten Werte
-        :param groups: auf diese Gruppen beschraenken (None = Standardauswahl)
-        :return: Dictionary Name -> Wert; None bei Verbindungsfehler
-
-        """
-        if self.blocks:
-            words = self._read_fixed_blocks()
-        else:
-            words = self._read_words(self._addresses_of(self._group_names(groups)))
-        if words is None:
-            return None
-
-        keep = self._group_names(groups) if groups is not None else self.regs.keys()
-        decoded, rawv = self._decode(words, keep)
-        out = rawv if raw else decoded
-        self.data.update(out)
-        return out
-
-    def read_range(self, start: int, end: int) -> dict[int, int] | None:
-        """Rohwoerter eines Adressbereichs lesen (fuer den CLI-Befehl ``dump``).
-
-        :param start: erste Adresse (dezimal)
-        :param end: letzte Adresse (inklusive)
-        :return: Dictionary Adresse -> Wort; bereits abgelehnte Adressen
-        fehlen; None bei Verbindungsfehler
-
-        """
-        skip = self._unreadable_addresses()
-        need = [a for a in range(start, end + 1) if a not in skip]
-        return self._read_words(need)
 
     # ------------------------------------------------------------------
     # Lese-Interna
@@ -939,36 +799,6 @@ class GoodWeModbusClient:
                 self.close()
                 return None
         return words
-
-    def _read_fixed_blocks(self) -> dict[int, int] | None:
-        """Feste ``blocks:`` der Definition lesen (Wallbox-Stil, no_read-sicher).
-
-        Optionale fehlgeschlagene Blocke werden uebersprungen.
-
-        :return: Dictionary Adresse -> Wort; None, wenn ein
-        ``required``-Block fehlgeschlagen ist
-
-        """
-        words: dict[int, int] = {}
-        for block in self.blocks:
-            _kind, result = self._transport.read_block(block['start'], block['count'], quiet=block.get('quiet', False))
-            if result is None:
-                if block.get('required'):
-                    return None
-                continue
-            words.update({block['start'] + i: w for i, w in enumerate(result)})
-        return words
-
-    def _group_names(self, groups: set[str] | list[str] | None) -> list[str]:
-        """Namen der Register einer Gruppenauswahl.
-
-        :param groups: gewuenschte Gruppen; None verwendet ``default_groups``,
-        eine leere Auswahl bedeutet alle Register
-        :return: Liste der getroffenen Registernamen
-
-        """
-        target = set(groups) if groups is not None else set(self.default_groups)
-        return [name for name, reg in self.regs.items() if not target or reg.get('group') in target]
 
     def _decode(self, words: dict[int, int], keep) -> tuple[dict[str, Any], dict[str, Any]]:
         """Rohwoerter in dekodierten Wert und Rohwert je Registernamen uebersetzen.
@@ -1045,28 +875,3 @@ class GoodWeModbusClient:
         if readings.get('pile_type') == 1:
             return 7.0
         return {0: 7.0, 1: 11.0, 2: 22.0}.get(readings.get('power_spec'), 22.0)
-
-    @staticmethod
-    def detect_device_id(target: str, port: int = DEFAULT_PORT, baud: int = DEFAULT_BAUD) -> int | None:
-        """Unit-ID finden, indem Kandidaten an typischen Adressen getestet werden.
-
-        :param target: IP/Hostname oder serieller Port
-        :param port: TCP-Port (nur fuer TCP-Ziele)
-        :param baud: Baudrate (nur fuer serielle Ziele)
-        :return: die erste antwortende Unit-ID oder None
-
-        """
-        for device_id in SCAN_DEVICE_IDS:
-            probe = GoodWeModbusClient(target, port=port, device_id=device_id, baud=baud)
-            try:
-                if not probe.open():
-                    continue
-                for address in SCAN_PROBE_ADDRESSES:
-                    kind, _words = probe._transport.read_block(address, 1, quiet=True)
-                    if kind == 'ok':
-                        return device_id
-            except Exception:
-                pass
-            finally:
-                probe.close()
-        return None

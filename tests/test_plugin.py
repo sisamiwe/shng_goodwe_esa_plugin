@@ -79,7 +79,6 @@ class TestNoRead(unittest.TestCase):
         switch = client.regs['charging_switch']['addr']
         names = [name for name, reg in client.regs.items() if not reg.get('no_read')]
         client.read_names(names)
-        client.read_range(switch - 10, switch + 10)
         self.assertTrue(modbus.reads)
         self.assertFalse([(a, n) for a, n in modbus.reads if a <= switch < a + n])
 
@@ -105,17 +104,27 @@ class TestPlugin(GoodWeTestBase):
 
     def test_items_get_the_values_of_the_device(self) -> None:
         rig, modbus = self.load(self.ITEMS)
-        address = rig.plugin.get_register_infos()['soc'].register
+        address = rig.plugin.get_register_infos()['soc']['addr']
         modbus.words[address] = 55
         rig.plugin._reg_next = dict.fromkeys(rig.plugin._reg_next, 0)
         rig.plugin._poll()
         rig.plugin._update_item_now(rig.item('soc'), 'soc')
         self.assertEqual(55, rig.item('soc')())
 
+    def test_read_all_at_init_reads_the_bound_registers_and_sets_the_items(self) -> None:
+        rig, modbus = self.load(self.ITEMS, read_all_at_init=True)
+        bound = {rig.plugin.get_item_config(item)['name'] for item in rig.plugin.get_bound_items()}
+        infos = rig.plugin.get_register_infos()
+        read = {a for start, count in modbus.reads for a in range(start, start + count)}
+        self.assertTrue(read)
+        self.assertLessEqual({infos[name]['addr'] for name in bound}, read)
+        self.assertLess(len(read), 20)
+        self.assertEqual(bound, set(rig.plugin.get_register_values()))
+
     def test_item_change_is_written_to_the_device(self) -> None:
         rig, modbus = self.load(self.ITEMS)
         rig.item('limit')(-1000, 'test')
-        address = rig.plugin.get_register_infos()['l1_phase_export_limit'].register
+        address = rig.plugin.get_register_infos()['l1_phase_export_limit']['addr']
         self.assertEqual([(address, 0x10000 - 1000)], modbus.writes)
 
 

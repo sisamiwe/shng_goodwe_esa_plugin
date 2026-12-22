@@ -34,7 +34,7 @@ import time
 
 from lib.model.smartplugin import SmartPlugin
 
-from .goodwe_client import GROUP_ORDER, GoodWeModbusClient, is_serial_target, load_definition, normalize
+from .goodwe_client import GROUP_ORDER, GoodWeModbusClient, load_definition, normalize
 
 try:
     from .webif import WebInterface
@@ -70,58 +70,9 @@ def _parse_read_cycle(value):
     return number * _READ_CYCLE_UNITS[unit]
 
 
-class RegisterInfo:
-    """Adapter that exposes a normalized register dict with attribute access.
-
-    `goodwe_client.py` keeps every register as a plain dictionary; the web
-    interface expects the attributes of the previous `Register` dataclass
-    (`name`, `register`, `type`, `scale`, `unit`, `writable`, `minimum`,
-    `maximum`). This thin wrapper bridges both shapes without touching the
-    generic client.
-    """
-
-    __slots__ = ('key', 'reg')
-
-    def __init__(self, key, reg):
-        self.key = key
-        self.reg = reg
-
-    @property
-    def name(self):
-        return self.reg.get('name', self.key)
-
-    @property
-    def register(self):
-        return self.reg.get('addr')
-
-    @property
-    def type(self):
-        return self.reg.get('type')
-
-    @property
-    def scale(self):
-        return self.reg.get('scale', 1)
-
-    @property
-    def unit(self):
-        return self.reg.get('unit') or ''
-
-    @property
-    def group(self):
-        return self.reg.get('group') or 'other'
-
-    @property
-    def min_read_cycle(self):
-        """Minimum read interval (seconds) defined in the register YAML.
-
-        ``None`` when the register has no (periodic) ``read_cycle``.
-        """
-        return _parse_read_cycle(self.reg.get('read_cycle'))
-
-    @property
-    def writable(self):
-        # The generic client only writes single-word registers.
-        return self.reg.get('access') == 'RW' and not self.reg.get('protected') and self.reg.get('len', 1) == 1
+def _is_writable(reg):
+    """True if the register can be written: the client writes single-word registers only."""
+    return reg['access'] == 'RW' and not reg.get('protected') and reg['len'] == 1
 
 
 class GoodWeESA(SmartPlugin):
@@ -218,7 +169,7 @@ class GoodWeESA(SmartPlugin):
             return False
 
         regs = normalized.get('registers', {})
-        self._infos = {name: RegisterInfo(name, reg) for name, reg in regs.items()}
+        self._infos = regs
 
         labels = dict(normalized.get('groups', {}))
         present = {reg.get('group') or 'other' for reg in regs.values()}
@@ -230,14 +181,8 @@ class GoodWeESA(SmartPlugin):
         return True
 
     def _create_client(self):
-        """Instantiate the generic GoodWe modbus client (called from run()).
-
-        Only Modbus TCP is supported; a serial (RTU) target is rejected.
-        """
+        """Instantiate the generic GoodWe modbus client (called from run())."""
         if self._definition is None:
-            return False
-        if is_serial_target(self._host):
-            self.logger.error("Serielle Zielangabe '{}' wird nicht unterstuetzt - nur Modbus TCP".format(self._host))
             return False
         self.client = GoodWeModbusClient(
             self._host, port=self._port, device_id=self._unit_id, definition=self._definition, timeout=self._timeout
@@ -265,9 +210,6 @@ class GoodWeESA(SmartPlugin):
         # per-item cycle.
         self._build_read_schedule()
 
-        # Startup: read_all_at_init does one full read and fills every item;
-        # otherwise the registers are armed and read by the schedule while the
-        # items only update once their own cycle elapses.
         self._initial_fill()
 
         # single poll job: refresh the due registers, then update the due items
@@ -308,7 +250,7 @@ class GoodWeESA(SmartPlugin):
         reg_cycle = {}
         for name, item_cycle in fastest.items():
             info = self._infos.get(name)
-            floor = info.min_read_cycle if info is not None else None
+            floor = _parse_read_cycle(info.get('read_cycle')) if info is not None else None
             interval = min(self._poll_cycle, item_cycle)
             if floor is not None:
                 interval = max(interval, floor)
@@ -370,7 +312,7 @@ class GoodWeESA(SmartPlugin):
         # (``read_cycle``) of the bound register. This applies both to an
         # explicitly set goodwe_read_cycle and to the poll_cycle default, so a
         # slow register (e.g. "1h") is never written to its item on every tick.
-        min_cycle = info.min_read_cycle
+        min_cycle = _parse_read_cycle(info.get('read_cycle'))
         if min_cycle is not None and cycle < min_cycle:
             new_cycle = max(1, math.ceil(min_cycle))
             if raw_cycle > 0:
@@ -387,7 +329,7 @@ class GoodWeESA(SmartPlugin):
             cycle = new_cycle
 
         writable = bool(self.get_iattr_value(item.conf, 'goodwe_write', False))
-        if writable and not info.writable:
+        if writable and not _is_writable(info):
             self.logger.warning(
                 "Item '{}': Register '{}' ist schreibgeschuetzt - Schreibvorgaenge werden ignoriert".format(item, name)
             )
@@ -398,7 +340,7 @@ class GoodWeESA(SmartPlugin):
             'cycle': cycle,
             'nexttime': 0.0,
             'writable': writable,
-            'readable': not info.reg.get('no_read'),
+            'readable': not info.get('no_read'),
             'raw': bool(self.get_iattr_value(item.conf, 'goodwe_raw', False)),
             'read_after_write': writable and bool(self.get_iattr_value(item.conf, 'goodwe_read_after_write', False)),
         }
@@ -527,26 +469,20 @@ class GoodWeESA(SmartPlugin):
         return [(item, self.get_item_config(item)) for item in self.get_item_list('readable', True)]
 
     def _initial_fill(self):
-        """Prime the cache and arm the register / item schedules on startup.
+        """Arm the register / item schedules on startup.
 
-        With ``read_all_at_init`` one pass reads **all** readable registers and
-        writes every item immediately; the registers are then armed for their
-        next read. Otherwise the registers are armed to be read by the schedule
-        and the items only update once their own cycle elapses.
+        The registers are due at once, the items once their own cycle has elapsed. With
+        ``read_all_at_init`` the registers bound to items are read right away and every
+        item is set, instead of after its first cycle.
         """
         now = time.monotonic()
-        # arm the registers: immediately for the first scheduled read, or after
-        # one interval when read_all_at_init has already primed the cache.
-        self._reg_next = {
-            name: (now + interval) if self._read_all_at_init else now for name, interval in self._reg_cycle.items()
-        }
-        if self._read_all_at_init:
-            # read_all() fills client.data / client.data_raw itself
-            self._bus_read(lambda: self.client.read_all())
-        for item, entry in self._readable_entries():
-            if self._read_all_at_init:
-                self._write_item(item, entry)
+        self._reg_next = dict.fromkeys(self._reg_cycle, now)
+        for _item, entry in self._readable_entries():
             entry['nexttime'] = now + entry['cycle']
+        if self._read_all_at_init:
+            self._poll()
+            for item, entry in self._readable_entries():
+                self._write_item(item, entry)
 
     def _poll(self):
         """Bus tick: refresh the registers that are due, then update due items.
@@ -645,8 +581,8 @@ class GoodWeESA(SmartPlugin):
         if info is None:
             self.logger.warning("write_register: unbekanntes Register '{}'".format(name))
             return False
-        if not info.writable:
-            self.logger.warning("write_register: Register '{}' ({}) ist schreibgeschuetzt".format(name, info.register))
+        if not _is_writable(info):
+            self.logger.warning("write_register: Register '{}' ({}) ist schreibgeschuetzt".format(name, info['addr']))
             return False
 
         with self._lock:
@@ -664,12 +600,12 @@ class GoodWeESA(SmartPlugin):
                 return False
 
         if not ok:
-            self._last_error = 'Schreibfehler bei Register {}'.format(info.register)
+            self._last_error = 'Schreibfehler bei Register {}'.format(info['addr'])
             self.logger.warning(self._last_error)
             return False
 
         self.logger.info(
-            '{} = {} {} in Register {} ({}) geschrieben'.format(name, value, info.unit or '', info.register, info.name)
+            '{} = {} {} in Register {} geschrieben'.format(name, value, info.get('unit', ''), info['addr'])
         )
 
         if verify is None:
@@ -696,7 +632,7 @@ class GoodWeESA(SmartPlugin):
         info = self._infos.get(name)
         if info is None or not self.alive:
             return
-        if info.reg.get('no_read'):
+        if info.get('no_read'):
             return
         with self._lock:
             if not self._ensure_client():
@@ -741,7 +677,7 @@ class GoodWeESA(SmartPlugin):
 
     def get_category_registers(self, category):
         """Return the register names of one group."""
-        return [name for name, info in self._infos.items() if info.group == category]
+        return [name for name, info in self._infos.items() if (info.get('group') or 'other') == category]
 
     def get_status(self):
         """Return the connection status for the web interface."""
@@ -768,7 +704,7 @@ class GoodWeESA(SmartPlugin):
         name = str(register)
         if name not in self._infos:
             return None
-        if self._infos[name].reg.get('no_read'):
+        if self._infos[name].get('no_read'):
             return None
         result = self._bus_read(lambda: self.client.read_names([name]))
         if not result:

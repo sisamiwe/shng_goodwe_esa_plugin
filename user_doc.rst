@@ -29,8 +29,8 @@ Register wird mindestens alle ``poll_cycle`` Sekunden gelesen, häufiger, wenn e
 Register werden zu wenigen Blockabfragen zusammengefasst.
 
 Ein Item erhält den zuletzt gelesenen Wert in seinem eigenen Takt (``goodwe_read_cycle``, ohne Angabe
-``poll_cycle``). Mit ``read_all_at_init: True`` werden beim Start einmal alle lesbaren Register gelesen und alle
-Items sofort gesetzt.
+``poll_cycle``). Mit ``read_all_at_init: True`` werden beim Start die an Items gebundenen Register sofort gelesen
+und alle Items gesetzt.
 
 Kennt das Gerät eine Adresse nicht (Modbus-Fehlercode 2), wird sie bis zum Neustart des Plugins nicht mehr
 gelesen. Bei anderen Fehlercodes, etwa wenn das Gerät beschäftigt ist, versucht das Plugin es beim nächsten
@@ -213,16 +213,7 @@ Registerdateien
         group: config
 
 Mögliche Typen sind ``U16``, ``S16``, ``U32``, ``S32``, ``U64``, ``FLOAT``, ``STR``, ``TIME`` und ``HHMM``.
-Weitere Angaben sind ``bits`` (Bitfeld), ``read_cycle`` (kleinster Leseabstand), ``no_read`` (wird nie gelesen)
-und feste Leseblöcke unter ``blocks``.
-
-Zum Prüfen einer Datei und der Verbindung liegt dem Plugin das Kommandozeilenwerkzeug ``goodwe_cli.py`` bei:
-
-.. code-block:: console
-
-    python goodwe_cli.py 192.168.1.10 --unit 247 --registers registers_inverter.yaml summary
-    python goodwe_cli.py - --registers registers_charger.yaml registers
-
+Weitere Angaben sind ``bits`` (Bitfeld), ``read_cycle`` (kleinster Leseabstand) und ``no_read`` (wird nie gelesen).
 
 Web-Interface
 -------------
@@ -237,6 +228,6 @@ Fehlerbehebung
 
 - **Verbindung fehlgeschlagen**: IP, Port und Unit-ID prüfen, Modbus TCP am Gerät aktivieren.
 - **Unbekanntes Register**: Der Name in ``goodwe_register`` steht nicht in der Registerdatei des
-  ``device_type``. ``goodwe_cli.py - --registers <Datei> registers`` listet die Namen auf.
+  ``device_type``. Die Weboberfläche listet alle Namen auf.
 - **Schreiben wird abgelehnt**: Der Wert liegt außerhalb von ``range`` bzw. ``enum``, oder das Register ist
   schreibgeschützt.

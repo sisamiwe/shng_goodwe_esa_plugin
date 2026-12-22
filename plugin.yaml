@@ -75,8 +75,8 @@ parameters:
         type: bool
         default: false
         description:
-            de: 'Beim Start einmal ALLE lesbaren Register lesen und alle Items befuellen; danach werden pro Bus-Poll nur die Bloecke der faelligen Items gelesen'
-            en: 'On startup read ALL readable registers once and fill every item; afterwards each bus poll reads only the blocks of the due items'
+            de: 'Beim Start sofort die an Items gebundenen Register lesen und alle Items befuellen, statt erst nach deren Lesezyklus'
+            en: 'On startup read the registers bound to items at once and set every item, instead of after its cycle'
 
     read_after_write_delay:
         type: float
@@ -128,6 +128,115 @@ item_attributes:
             en: 'After a write the register is read back once (after read_after_write_delay) to verify it (only with goodwe_write=True)'
 
 item_structs:
+  charger:
+    # Items der Wallbox; das Item, das das Struct nutzt, setzt die Instanz
+    serial:
+      name: Seriennummer
+      type: str
+      goodwe_register: sn
+
+    status:
+      name: Status
+      type: str
+      goodwe_register: status
+      goodwe_read_cycle: 5
+
+    car_connection:
+      name: Fahrzeugverbindung
+      type: str
+      goodwe_register: car_connection
+      goodwe_read_cycle: 5
+
+    start_mode:
+      name: Startart
+      type: str
+      goodwe_register: start_mode
+      goodwe_read_cycle: 30
+
+    charging_power:
+      name: Ladeleistung kW
+      type: num
+      goodwe_register: charging_power
+      goodwe_read_cycle: 5
+      database: true
+
+    session_energy:
+      name: Energie Ladevorgang kWh
+      type: num
+      goodwe_register: session_energy
+      goodwe_read_cycle: 30
+      database: true
+
+    charge_duration:
+      name: Dauer Ladevorgang s
+      type: num
+      goodwe_register: charge_duration
+      goodwe_read_cycle: 30
+
+    energy_total:
+      name: Geladene Energie gesamt kWh
+      type: num
+      goodwe_register: energy_total
+      goodwe_read_cycle: 60
+      database: true
+
+    voltage:
+      name: Spannung V
+
+      l1:
+        name: Spannung L1 V
+        type: num
+        goodwe_register: voltage_l1
+        goodwe_read_cycle: 30
+
+      l2:
+        name: Spannung L2 V
+        type: num
+        goodwe_register: voltage_l2
+        goodwe_read_cycle: 30
+
+      l3:
+        name: Spannung L3 V
+        type: num
+        goodwe_register: voltage_l3
+        goodwe_read_cycle: 30
+
+    current:
+      name: Strom A
+
+      l1:
+        name: Strom L1 A
+        type: num
+        goodwe_register: current_l1
+        goodwe_read_cycle: 5
+
+      l2:
+        name: Strom L2 A
+        type: num
+        goodwe_register: current_l2
+        goodwe_read_cycle: 5
+
+      l3:
+        name: Strom L3 A
+        type: num
+        goodwe_register: current_l3
+        goodwe_read_cycle: 5
+
+    charge_mode:
+      name: Lademodus (fast, pv, pv_battery)
+      type: str
+      goodwe_register: charge_mode
+      goodwe_read_cycle: 30
+      goodwe_write: true
+      goodwe_read_after_write: true
+
+    charging_switch:
+      name: Laden schalten (start, stop)
+      type: str
+      goodwe_register: charging_switch
+      goodwe_write: true
+      enforce_updates: true
+
   battery_module:
     # Werte eines Batteriemoduls; das Item, das das Struct nutzt, setzt _module (1 oder 2)
     serial:
@@ -673,8 +782,8 @@ plugin_functions:
     get_register_infos:
         type: dict
         description:
-            de: 'Beschreibung aller bekannten Register (Name -> RegisterInfo mit Adresse, Typ, Gruppe, Einheit, Zyklus, Schreibbarkeit)'
-            en: 'Description of all known registers (name -> RegisterInfo with address, type, group, unit, cycle, writable)'
+            de: 'Beschreibung aller bekannten Register (Name -> Dict mit addr, type, len, scale, access, group, unit, read_cycle)'
+            en: 'Description of all known registers (name -> dict with addr, type, len, scale, access, group, unit, read_cycle)'
 
     get_categories:
         type: list

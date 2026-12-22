@@ -135,26 +135,6 @@ bitfields:
   - sn_not_registered
   - factory_params_abnormal
   - illegal_firmware
-blocks:
-- start: 10000
-  count: 20
-  required: true
-- start: 10020
-  count: 20
-- start: 10040
-  count: 20
-  required: true
-- start: 10061
-  count: 19
-  required: true
-- start: 10084
-  count: 25
-- start: 10157
-  count: 20
-  quiet: true
-- start: 10592
-  count: 2
-  quiet: true
 registers:
   fault_01:
     addr: 10001
