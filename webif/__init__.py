@@ -45,6 +45,14 @@ def _fmt_time(ts):
     return ts.strftime('%d.%m.%Y %H:%M:%S') if ts else '-'
 
 
+def _fmt_access(cfg):
+    """Return the access of a bound item as 'R/W', 'W', 'R' or '-'."""
+    readable = bool(cfg.get('readable', True))
+    if cfg.get('writable'):
+        return 'R/W' if readable else 'W'
+    return 'R' if readable else '-'
+
+
 class WebInterface(SmartPluginWebIf):
     """Web interface of the GoodWe ESA plugin.
 
@@ -111,29 +119,33 @@ class WebInterface(SmartPluginWebIf):
         labels = self.plugin.get_category_labels()
         rows = []
         for item in self.plugin.get_bound_items():
-            prop = item.property
-            cfg = self.plugin.get_item_config(item) or {}
-            key = cfg.get('name')
-            info = infos.get(key)
-            readable = bool(cfg.get('readable', True))
-            writable = bool(cfg.get('writable'))
-            group = (info.get('group') or 'other') if info else '-'
-            rows.append(
-                {
-                    'path': prop.path,
-                    'type': prop.type,
-                    'register': key or '-',
-                    'addr': info['addr'] if info else '-',
-                    'group': labels.get(group, group),
-                    'unit': info.get('unit', '') if info else '',
-                    'cycle': int(cfg.get('cycle') or 0) or '-',
-                    'rw': 'R/W' if (readable and writable) else ('W' if writable else ('R' if readable else '-')),
-                    'value': _fmt_value(prop.value),
-                    'last_update': _fmt_time(prop.last_update),
-                    'last_change': _fmt_time(prop.last_change),
-                }
-            )
+            rows.append(self._item_row(item, infos, labels))
         return rows
+
+    def _item_row(self, item, infos, labels):
+        """Return the table row of one register-bound item."""
+        prop = item.property
+        cfg = self.plugin.get_item_config(item) or {}
+        key = cfg.get('name')
+        info = infos.get(key)
+        if info:
+            addr, unit = info['addr'], info.get('unit', '')
+            group = info.get('group') or 'other'
+        else:
+            addr, unit, group = '-', '', '-'
+        return {
+            'path': prop.path,
+            'type': prop.type,
+            'register': key or '-',
+            'addr': addr,
+            'group': labels.get(group, group),
+            'unit': unit,
+            'cycle': int(cfg.get('cycle') or 0) or '-',
+            'rw': _fmt_access(cfg),
+            'value': _fmt_value(prop.value),
+            'last_update': _fmt_time(prop.last_update),
+            'last_change': _fmt_time(prop.last_change),
+        }
 
     # ------------------------------------------------------------------
     # rendered pages

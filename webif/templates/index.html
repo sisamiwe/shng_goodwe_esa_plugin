@@ -51,9 +51,14 @@
   function handleUpdatedData(response, dataSet = null) {
     var obj = JSON.parse(response);
     // kombinierter Datensatz (all_info) oder einzelne slices
-    var status = (obj.status) ? obj.status : ((dataSet === 'status_info' || dataSet === null) ? obj : null);
-    var items = (obj.items) ? obj.items : (dataSet === 'items_info' ? obj : null);
-    var regs = (obj.registers) ? obj.registers : (dataSet === 'registers_info' ? obj : null);
+    // bei einem einzelnen slice ist obj selbst der Datensatz
+    function pick(key, isSlice) {
+      if (obj[key]) return obj[key];
+      return isSlice ? obj : null;
+    }
+    var status = pick('status', dataSet === 'status_info' || dataSet === null);
+    var items = pick('items', dataSet === 'items_info');
+    var regs = pick('registers', dataSet === 'registers_info');
 
     if (status) {
       shngInsertText('gw_alive', status.alive ? 'aktiv' : 'gestoppt', '', 5);
@@ -169,31 +174,31 @@
 <table class="table table-striped table-hover">
   <tbody>
     <tr>
-      <td class="py-1"><strong>{{ _('Verbunden') }}</strong></td>
+      <th class="py-1" scope="row"><strong>{{ _('Verbunden') }}</strong></th>
       <td class="py-1"><span id="gw_connected" class="gw-badge {{ 'gw-ok' if status.connected else 'gw-err' }}">{{ 'ja' if status.connected else 'nein' }}</span></td>
-      <td class="py-1" width="40px"></td>
-      <td class="py-1"><strong>{{ _('Zustand') }}</strong></td>
+      <td class="py-1" style="width: 40px;"></td>
+      <th class="py-1" scope="row"><strong>{{ _('Zustand') }}</strong></th>
       <td class="py-1"><span id="gw_alive" class="gw-badge {{ 'gw-ok' if status.alive else 'gw-err' }}">{{ 'aktiv' if status.alive else 'gestoppt' }}</span></td>
     </tr>
     <tr>
-      <td class="py-1"><strong>{{ _('Geraet') }}</strong></td>
+      <th class="py-1" scope="row"><strong>{{ _('Geraet') }}</strong></th>
       <td class="py-1">{{ status.host }}:{{ status.port }} <small>(Unit {{ status.unit_id }})</small></td>
-      <td class="py-1" width="40px"></td>
-      <td class="py-1"><strong>{{ _('Lesetakt') }}</strong></td>
+      <td class="py-1" style="width: 40px;"></td>
+      <th class="py-1" scope="row"><strong>{{ _('Lesetakt') }}</strong></th>
       <td class="py-1" id="gw_read_cycle">{{ status.read_cycle }} s</td>
     </tr>
     <tr>
-      <td class="py-1"><strong>{{ _('Gerätetyp') }}</strong></td>
+      <th class="py-1" scope="row"><strong>{{ _('Gerätetyp') }}</strong></th>
       <td class="py-1">{{ status.device_type }} <small>({{ status.definition }})</small></td>
-      <td class="py-1" width="40px"></td>
-      <td class="py-1"><strong>{{ _('Anzahl Items') }}</strong></td>
+      <td class="py-1" style="width: 40px;"></td>
+      <th class="py-1" scope="row"><strong>{{ _('Anzahl Items') }}</strong></th>
       <td class="py-1" id="gw_item_count">{{ status.item_count }}</td>
     </tr>
     <tr>
-      <td class="py-1"><strong>{{ _('Anzahl Register') }}</strong></td>
+      <th class="py-1" scope="row"><strong>{{ _('Anzahl Register') }}</strong></th>
       <td class="py-1" id="gw_register_count">{{ status.register_count }}</td>
-      <td class="py-1" width="40px"></td>
-      <td class="py-1"><strong>{{ _('Letzter Fehler') }}</strong></td>
+      <td class="py-1" style="width: 40px;"></td>
+      <th class="py-1" scope="row"><strong>{{ _('Letzter Fehler') }}</strong></th>
       <td class="py-1" id="gw_last_error">{{ status.last_error if status.last_error else '-' }}</td>
     </tr>
   </tbody>
@@ -291,27 +296,27 @@
   <table class="table table-striped table-hover m-2">
     <tbody>
       <tr>
-        <td class="py-1"><strong>{{ _('Adresse') }}</strong></td>
+        <th class="py-1" scope="row"><strong>{{ _('Adresse') }}</strong></th>
         <td class="py-1">{{ status.host }}:{{ status.port }}</td>
       </tr>
       <tr>
-        <td class="py-1"><strong>Unit ID</strong></td>
+        <th class="py-1" scope="row"><strong>Unit ID</strong></th>
         <td class="py-1">{{ status.unit_id }}</td>
       </tr>
       <tr>
-        <td class="py-1"><strong>{{ _('Gerätetyp') }}</strong></td>
+        <th class="py-1" scope="row"><strong>{{ _('Gerätetyp') }}</strong></th>
         <td class="py-1">{{ status.device_type }}</td>
       </tr>
       <tr>
-        <td class="py-1"><strong>{{ _('Registerdefinition') }}</strong></td>
+        <th class="py-1" scope="row"><strong>{{ _('Registerdefinition') }}</strong></th>
         <td class="py-1">{{ status.definition }}</td>
       </tr>
       <tr>
-        <td class="py-1"><strong>{{ _('Standard-Aktualisierungsintervall') }}</strong></td>
+        <th class="py-1" scope="row"><strong>{{ _('Standard-Aktualisierungsintervall') }}</strong></th>
         <td class="py-1">{{ status.poll_cycle }} s</td>
       </tr>
       <tr>
-        <td class="py-1"><strong>{{ _('Tatsächlicher Lesetakt') }}</strong></td>
+        <th class="py-1" scope="row"><strong>{{ _('Tatsächlicher Lesetakt') }}</strong></th>
         <td class="py-1">{{ status.read_cycle }} s</td>
       </tr>
     </tbody>
