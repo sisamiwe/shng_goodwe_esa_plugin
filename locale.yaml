@@ -22,3 +22,22 @@ plugin_translations:
     'Anzahl Register':     {'de': 'Anzahl Register', 'en': 'Register count'}
     'Abfrageintervall':    {'de': 'Abfrageintervall', 'en': 'Poll cycle'}
     'Neustart':            {'de': 'Neustart', 'en': 'Restart'}
+    # energy flow diagram
+    'de-DE':               {'de': '=', 'en': 'en-GB'}
+    'Energiefluss':        {'de': '=', 'en': 'Energy flow'}
+    'String':              {'de': '=', 'en': '='}
+    'PV gesamt':           {'de': '=', 'en': 'PV total'}
+    'Wechselrichter':      {'de': '=', 'en': 'Inverter'}
+    'Wechselrichter AC':   {'de': '=', 'en': 'Inverter AC'}
+    'Netz':                {'de': '=', 'en': 'Grid'}
+    'Netzbezug':           {'de': '=', 'en': 'Grid import'}
+    'Einspeisung':         {'de': '=', 'en': 'Grid export'}
+    'Haus':                {'de': '=', 'en': 'House'}
+    'Verbrauch':           {'de': '=', 'en': 'Consumption'}
+    'Batterie':            {'de': '=', 'en': 'Battery'}
+    'Laden':               {'de': '=', 'en': 'Charging'}
+    'Entladen':            {'de': '=', 'en': 'Discharging'}
+    'Ladestand':           {'de': '=', 'en': 'State of charge'}
+    'Modul':               {'de': '=', 'en': 'Module'}
+    'Erzeugung heute':     {'de': '=', 'en': 'Production today'}
+    'Erzeugung gesamt':    {'de': '=', 'en': 'Production total'}

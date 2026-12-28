@@ -172,6 +172,7 @@ class WebInterface(SmartPluginWebIf):
             registers=register_rows,
             register_count=len(register_rows),
             groups=sorted({r['label'] for r in register_rows}),
+            flow=self._safe_flow(),
             status=self.plugin.get_status(),
             p=self.plugin,
             webif_pagelength=self.plugin.get_parameter_value('webif_pagelength'),
@@ -185,29 +186,42 @@ class WebInterface(SmartPluginWebIf):
     def get_data_html(self, dataSet=None):
         """Return data to update the web page.
 
-        The default dataset ``all_info`` bundles status, items and registers in
-        a single JSON document so one refresh keeps every table current. The
+        The default dataset ``all_info`` bundles status, items, registers and the
+        energy flow diagram in a single JSON document so one refresh keeps the page current. The
         single datasets (``status_info`` / ``items_info`` / ``registers_info``)
         are still supported and return only the respective slice.
 
         :param dataSet: dataset to return (standard: ``all_info``).
         :return: JSON string with the data needed to update the web page.
         """
-        data = {'status': self._safe_status(), 'items': self._safe_items(), 'registers': self._safe_registers()}
-
         if dataSet == 'status_info':
-            data = data['status']
+            data = self._safe_status()
         elif dataSet == 'items_info':
-            data = data['items']
+            data = self._safe_items()
         elif dataSet == 'registers_info':
-            data = data['registers']
-        # dataSet in (None, '', 'all_info') -> combined document
+            data = self._safe_registers()
+        else:
+            # the diagram reads from the device, so it comes first to have the tables up to date
+            flow = self._safe_flow()
+            data = {
+                'flow': flow,
+                'status': self._safe_status(),
+                'items': self._safe_items(),
+                'registers': self._safe_registers(),
+            }
 
         try:
             return json.dumps(data)
         except Exception as exc:  # noqa: BLE001 - serialization errors
             self.logger.error('get_data_html exception: {}'.format(exc))
             return '{}'
+
+    def _safe_flow(self):
+        try:
+            return self.plugin.get_flow_data()
+        except Exception as exc:  # noqa: BLE001
+            self.logger.error('flow_info exception: {}'.format(exc))
+            return None
 
     def _safe_status(self):
         try:

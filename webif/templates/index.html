@@ -19,6 +19,7 @@
 {% set register_count = registers | length %}
 
 {% block pluginstyles %}
+<link rel="stylesheet" href="static/css/flow.css">
 <style>
   table th.value { width: 140px; }
   table th.item { min-width: 200px; }
@@ -47,6 +48,33 @@
 {% endblock pluginstyles %}
 
 {% block pluginscripts %}
+<script src="static/js/flow.js"></script>
+{% if flow %}
+<script>
+  $(document).ready(function () {
+    gwFlow.init(document.getElementById('gw_flow'), {{ {
+      'locale': _('de-DE'),
+      'title': _('Energiefluss'),
+      'string': _('String'),
+      'pv_total': _('PV gesamt'),
+      'inverter': _('Wechselrichter'),
+      'inverter_ac': _('Wechselrichter AC'),
+      'grid': _('Netz'),
+      'grid_import': _('Netzbezug'),
+      'grid_export': _('Einspeisung'),
+      'house': _('Haus'),
+      'consumption': _('Verbrauch'),
+      'battery': _('Batterie'),
+      'charging': _('Laden'),
+      'discharging': _('Entladen'),
+      'soc': _('Ladestand'),
+      'module': _('Modul'),
+      'energy_day': _('Erzeugung heute'),
+      'energy_total': _('Erzeugung gesamt')
+    } | tojson }}, {{ flow | tojson }});
+  });
+</script>
+{% endif %}
 <script>
   function handleUpdatedData(response, dataSet = null) {
     var obj = JSON.parse(response);
@@ -60,6 +88,7 @@
     var items = pick('items', dataSet === 'items_info');
     var regs = pick('registers', dataSet === 'registers_info');
 
+    if (obj.flow) { gwFlow.update(obj.flow); }
     if (status) {
       shngInsertText('gw_alive', status.alive ? 'aktiv' : 'gestoppt', '', 5);
       shngInsertText('gw_connected', status.connected ? 'ja' : 'nein', '', 5);
@@ -322,4 +351,8 @@
     </tbody>
   </table>
 </div>
+<!-- Energiefluss-Schema, nur beim Wechselrichter -->
+{% if flow %}
+<div id="gw_flow" class="gw-flow m-2"></div>
+{% endif %}
 {% endblock bodytab3 %}

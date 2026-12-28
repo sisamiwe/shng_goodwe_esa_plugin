@@ -34,6 +34,7 @@ import time
 
 from lib.model.smartplugin import SmartPlugin
 
+from .flow import build_flow, flow_registers
 from .goodwe_client import GROUP_ORDER, GoodWeModbusClient, load_definition, normalize
 
 try:
@@ -633,6 +634,19 @@ class GoodWeESA(SmartPlugin):
             'item_count': len(self.get_bound_items()),
             'register_count': len(self.get_register_values()),
         }
+
+    def get_flow_data(self):
+        """Read the registers of the energy flow diagram of the web interface.
+
+        :return: diagram data, or None if the device has no PV data (charger)
+        """
+        names = flow_registers(self._infos)
+        if not names:
+            return None
+        if self.client is not None:
+            # on a failed read the cached values are shown
+            self._bus_read(lambda: self.client.read_names(names))
+        return build_flow(self._infos, self.get_register_values())
 
     def read_register(self, register):
         """Plugin function: read a single register and return its value.

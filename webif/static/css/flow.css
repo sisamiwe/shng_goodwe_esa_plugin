@@ -1,0 +1,29 @@
+.gw-flow {
+  background: #0b1020;
+  border-radius: .6em;
+  max-width: 1400px;
+  overflow-x: auto;
+}
+.gw-flow svg { display: block; width: 100%; min-width: 640px; height: auto; }
+
+.gw-flow text { text-anchor: middle; fill: #8b93a7; font-size: 19px; }
+.gw-flow text.value { fill: #e8ecf4; font-size: 23px; font-weight: 600; }
+.gw-flow text.start { text-anchor: start; }
+.gw-flow text.end { text-anchor: end; }
+
+.gw-flow .icon { fill: none; stroke: #e8ecf4; stroke-width: 3; stroke-linejoin: round; }
+.gw-flow text.symbol { fill: #e8ecf4; font-size: 23px; font-weight: 700; }
+
+.gw-flow .line { fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; opacity: .35; }
+.gw-flow .pv { stroke: #facc15; }
+.gw-flow .ac { stroke: #34d399; }
+.gw-flow .batt { stroke: #a78bfa; }
+.gw-flow .line.active { opacity: 1; stroke-dasharray: 21 17; animation: gw-flow 1s linear infinite; }
+.gw-flow .line.reverse { animation-direction: reverse; }
+.gw-flow .idle { opacity: .35; }
+
+@keyframes gw-flow { to { stroke-dashoffset: -38; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .gw-flow .line.active { animation: none; }
+}
