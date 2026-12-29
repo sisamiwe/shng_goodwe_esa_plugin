@@ -21,12 +21,13 @@ from __future__ import annotations
 import copy
 import json
 import logging
-import re
 import struct
 import threading
 from typing import Any, Callable
 
 _LOGGER = logging.getLogger(__name__)
+#: Logger, ueber den pymodbus alle Meldungen ausgibt
+PYMODBUS_LOGGER = logging.getLogger('pymodbus.logging')
 
 # ======================================================================
 # 1. Konstanten
@@ -393,6 +394,26 @@ def _encode_number(reg: dict[str, Any], text: str) -> int:
 # ======================================================================
 
 
+class _ConnectLogFilter(logging.Filter):
+    """Haelt die Meldungen von pymodbus zum eigenen Verbindungsversuch zurueck und merkt sich die letzte.
+
+    pymodbus meldet jeden fehlgeschlagenen Versuch; das Plugin meldet Ausfaelle selbst. Bis 3.16 kommt die Meldung
+    aus dem aufrufenden Thread, ab 3.17 aus einem eigenen und ist dort nur am Text zu erkennen.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._thread = threading.get_ident()
+        self.message = ''
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        if record.thread != self._thread and not message.startswith('Failed to connect'):
+            return True
+        self.message = message.strip()
+        return False
+
+
 class ModbusTransport:
     """Niedrige Modbus-Schicht: Verbindung, robuste Rohzugriffe, Fehler-Gedächtnis.
 
@@ -421,6 +442,8 @@ class ModbusTransport:
         #: vom Gerät abgelehnte Startadressen (werden nicht erneut gelesen)
         self.bad_addresses: set[int] = set()
         self._rejected: set[int] = set()
+        #: Grund des letzten fehlgeschlagenen Verbindungsversuchs
+        self.connect_error = ''
 
     # ------------------------------------------------------------------
     # Verbindung
@@ -435,13 +458,18 @@ class ModbusTransport:
         if self._client is not None:
             return True
         with self._lock:
+            log_filter = _ConnectLogFilter()
+            PYMODBUS_LOGGER.addFilter(log_filter)
             try:
                 client = self._create_client()
                 if not client.connect():
-                    raise OSError('connect() fehlgeschlagen')
+                    raise OSError(log_filter.message or 'connect() fehlgeschlagen')
             except Exception as exc:
-                _LOGGER.warning('Verbindung zu %s fehlgeschlagen: %s', self._target, exc)
+                self.connect_error = str(exc)
+                _LOGGER.debug('Verbindung zu %s fehlgeschlagen: %s', self._target, exc)
                 return False
+            finally:
+                PYMODBUS_LOGGER.removeFilter(log_filter)
             self._client = client
             return True
 
@@ -550,9 +578,9 @@ class ModbusTransport:
         :return: True bei Erfolg, sonst False
 
         """
+        if not self.open():
+            return False
         with self._lock:
-            if not self.open():
-                return False
             try:
                 result = self._call(self._client.write_register, address, value)
             except Exception as exc:
@@ -654,6 +682,11 @@ class GoodWeModbusClient:
 
         """
         return self._transport.open()
+
+    @property
+    def connect_error(self) -> str:
+        """Grund des letzten fehlgeschlagenen Verbindungsversuchs."""
+        return self._transport.connect_error
 
     def close(self) -> None:
         """Verbindung zum Geraet schliessen.

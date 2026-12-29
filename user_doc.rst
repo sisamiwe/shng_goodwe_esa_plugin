@@ -225,6 +225,8 @@ Fehlerbehebung
 --------------
 
 - **Verbindung fehlgeschlagen**: IP, Port und Unit-ID prüfen, Modbus TCP am Gerät aktivieren.
+  Ist das Gerät nicht erreichbar, versucht das Plugin es alle ``reconnect_cycle`` Sekunden erneut. Das Log enthält
+  je Ausfall eine Warnung, weitere Fehlversuche stehen dort nur mit dem Level ``DEBUG``.
 - **Unbekanntes Register**: Der Name in ``goodwe_register`` steht nicht in der Registerdatei des
   ``device_type``. Die Weboberfläche listet alle Namen auf.
 - **Schreiben wird abgelehnt**: Der Wert liegt außerhalb von ``range`` bzw. ``enum``, oder das Register ist

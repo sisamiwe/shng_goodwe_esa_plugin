@@ -104,6 +104,9 @@ class GoodWeESA(SmartPlugin):
         self.client = None
         self._connected = False
         self._last_error = ''
+        # earliest time of the next automatic connection attempt, and whether the current outage was reported
+        self._next_connect = 0.0
+        self._outage_reported = False
 
         self._host = self.get_parameter_value('host')
         self._port = self.get_parameter_value('port')
@@ -200,6 +203,7 @@ class GoodWeESA(SmartPlugin):
             self.logger.error('Client konnte nicht erstellt werden - Plugin startet nicht')
             return
 
+        self._outage_reported = False
         self.connect()
         self.alive = True
 
@@ -375,25 +379,40 @@ class GoodWeESA(SmartPlugin):
     # ------------------------------------------------------------------
 
     def connect(self):
-        """Open the connection to the device. Returns True on success."""
-        if self.client is None:
-            return False
-        try:
-            ok = self.client.open()
-        except Exception as exc:  # noqa: BLE001 - transport errors
-            self._connected = False
-            self._last_error = str(exc)
-            self.logger.warning('GoodWe Verbindungsfehler: {}'.format(exc))
-            return False
+        """
+        Open the connection to the device.
 
-        self._connected = bool(ok)
-        if self._connected:
-            self._last_error = ''
-            self.logger.info('Verbunden mit GoodWe {}:{} (Unit-ID {})'.format(self._host, self._port, self._unit_id))
-        else:
-            self._last_error = 'Verbindung zu {}:{} fehlgeschlagen'.format(self._host, self._port)
-            self.logger.warning(self._last_error)
-        return self._connected
+        An outage is reported once as a warning, further failed attempts only as debug messages.
+
+        :return: True on success
+        """
+        with self._lock:
+            if self.client is None:
+                return False
+            try:
+                self._connected = bool(self.client.open())
+                reason = self.client.connect_error
+            except Exception as exc:  # noqa: BLE001 - transport errors
+                self._connected = False
+                reason = str(exc)
+
+            if self._connected:
+                self._last_error = ''
+                self._next_connect = 0.0
+                self._outage_reported = False
+                self.logger.info(
+                    'Verbunden mit GoodWe {}:{} (Unit-ID {})'.format(self._host, self._port, self._unit_id)
+                )
+                return True
+
+            self._next_connect = time.monotonic() + self._reconnect_cycle
+            self._last_error = 'Verbindung zu {}:{} fehlgeschlagen: {}'.format(self._host, self._port, reason)
+            if self._outage_reported:
+                self.logger.debug(self._last_error)
+            else:
+                self._outage_reported = True
+                self.logger.warning('{} - weitere Fehlversuche werden nur als Debug gemeldet'.format(self._last_error))
+            return False
 
     def disconnect(self):
         """Close the connection to the device."""
@@ -411,9 +430,14 @@ class GoodWeESA(SmartPlugin):
             return True
         return self.connect()
 
+    def _connection_due(self):
+        """True if connected, or if ``reconnect_cycle`` has passed since the last failed attempt."""
+        return self._connected or time.monotonic() >= self._next_connect
+
     def _reconnect(self):
-        if self.alive and not self._connected:
-            self.connect()
+        with self._lock:
+            if self.alive and not self._connected and self._connection_due():
+                self.connect()
 
     # ------------------------------------------------------------------
     # reading (registers refresh on the bus schedule, items update on their own
@@ -445,9 +469,10 @@ class GoodWeESA(SmartPlugin):
     def _poll(self):
         """Bus tick: read the registers that are due and update their items.
 
-        A failed read leaves the registers due, so they are retried on the next tick.
+        A failed read leaves the registers due, so they are retried on the next tick, or after
+        ``reconnect_cycle`` if the device cannot be reached.
         """
-        if not self.alive:
+        if not self.alive or not self._connection_due():
             return
         now = time.monotonic()
 
@@ -643,7 +668,7 @@ class GoodWeESA(SmartPlugin):
         names = flow_registers(self._infos)
         if not names:
             return None
-        if self.client is not None:
+        if self.client is not None and self._connection_due():
             # on a failed read the cached values are shown
             self._bus_read(lambda: self.client.read_names(names))
         return build_flow(self._infos, self.get_register_values())

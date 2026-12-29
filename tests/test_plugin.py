@@ -1,7 +1,9 @@
 """Reading and writing of the goodwe plugin."""
 
 import os
+import threading
 import unittest
+from unittest import mock
 
 from .. import DEVICE_DEFINITIONS, PLUGIN_DIR
 from ..goodwe_client import GoodWeModbusClient, load_definition, normalize
@@ -144,6 +146,56 @@ class TestPlugin(GoodWeTestBase):
         rig.item('limit')(-1000, 'test')
         address = rig.plugin.get_register_infos()['l1_phase_export_limit']['addr']
         self.assertEqual([(address, 0x10000 - 1000)], modbus.writes)
+
+
+class TestConnection(GoodWeTestBase):
+    ITEMS = """
+    soc:
+        type: num
+        goodwe_register: soc
+        goodwe_read_cycle: 5
+    """
+
+    def test_unreachable_device_is_tried_once_per_reconnect_cycle_and_reported_once(self) -> None:
+        rig, modbus = self.load(self.ITEMS, reconnect_cycle=60)
+        plugin = rig.plugin
+        plugin.disconnect()
+        modbus.connect = mock.Mock(return_value=False)
+        plugin.client._transport._create_client = lambda: modbus
+        plugin._reg_next = dict.fromkeys(plugin._reg_next, 0)
+
+        with mock.patch(f'{type(plugin).__module__}.time.monotonic') as clock:
+            with self.assertLogs(plugin.logger.name, 'WARNING') as logs:
+                for second in range(1000, 1180, 5):
+                    clock.return_value = second
+                    plugin._poll()
+                    plugin._reconnect()
+            self.assertEqual(3, modbus.connect.call_count)
+            self.assertEqual(1, len(logs.output))
+
+            modbus.connect.return_value = True
+            modbus.words[plugin.get_register_infos()['soc']['addr']] = 55
+            clock.return_value = 1180
+            plugin._poll()
+        self.assertEqual(55, rig.item('soc')())
+
+    def test_failed_connect_leaves_no_error_of_pymodbus_in_the_log(self) -> None:
+        # nothing listens on port 1 of this machine
+        client = GoodWeModbusClient('127.0.0.1', port=1, definition=DEFINITION, timeout=0.5)
+        with self.assertNoLogs(level='INFO'):
+            self.assertFalse(client.open())
+        self.assertTrue(client.connect_error)
+
+    def test_write_without_connection_does_not_block(self) -> None:
+        client, modbus = client_with_fake()
+        client.close()
+        modbus.connect = lambda: True
+        client._transport._create_client = lambda: modbus
+        results: list[bool] = []
+        thread = threading.Thread(target=lambda: results.append(client.write('unsigned', 7)), daemon=True)
+        thread.start()
+        thread.join(5)
+        self.assertEqual([True], results)
 
 
 class TestInverterDefinition(unittest.TestCase):
