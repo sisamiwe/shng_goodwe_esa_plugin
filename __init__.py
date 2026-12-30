@@ -218,10 +218,6 @@ class GoodWeESA(SmartPlugin):
         if self._reconnect_cycle > 0:
             self.scheduler_add('reconnect', self._reconnect, cycle=self._reconnect_cycle)
 
-        # let the plugin change the state of pause_item
-        if self._pause_item:
-            self._pause_item(False, self.get_fullname())
-
     def _build_read_schedule(self):
         """Set the read interval of every register bound to a readable item.
 
@@ -242,9 +238,6 @@ class GoodWeESA(SmartPlugin):
         """Stop method for the plugin: disconnect and remove all jobs."""
         self.logger.dbghigh("Methode 'stop()' aufgerufen")
         self.alive = False
-
-        if self._pause_item:
-            self._pause_item(True, self.get_fullname())
 
         # this stops all schedulers the plugin has started
         self.scheduler_remove_all()
