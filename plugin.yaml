@@ -128,588 +128,583 @@ item_attributes:
             en: 'After a write the register is read back once (after read_after_write_delay) to verify it (only with goodwe_write=True)'
 
 item_structs:
-  charger:
-    # Items der Wallbox; das Item, das das Struct nutzt, setzt die Instanz
-    serial:
-      name: Seriennummer
-      type: str
-      goodwe_register: sn
-
-    status:
-      name: Status
-      type: str
-      goodwe_register: status
-      goodwe_read_cycle: 5
-
-    car_connection:
-      name: Fahrzeugverbindung
-      type: str
-      goodwe_register: car_connection
-      goodwe_read_cycle: 5
-
-    start_mode:
-      name: Startart
-      type: str
-      goodwe_register: start_mode
-      goodwe_read_cycle: 30
-
-    charging_power:
-      name: Ladeleistung kW
-      type: num
-      goodwe_register: charging_power
-      goodwe_read_cycle: 5
-      database: true
-
-    session_energy:
-      name: Energie Ladevorgang kWh
-      type: num
-      goodwe_register: session_energy
-      goodwe_read_cycle: 30
-      database: true
-
-    charge_duration:
-      name: Dauer Ladevorgang s
-      type: num
-      goodwe_register: charge_duration
-      goodwe_read_cycle: 30
-
-    energy_total:
-      name: Geladene Energie gesamt kWh
-      type: num
-      goodwe_register: energy_total
-      goodwe_read_cycle: 60
-      database: true
-
-    voltage:
-      name: Spannung V
-
-      l1:
-        name: Spannung L1 V
-        type: num
-        goodwe_register: voltage_l1
-        goodwe_read_cycle: 30
-
-      l2:
-        name: Spannung L2 V
-        type: num
-        goodwe_register: voltage_l2
-        goodwe_read_cycle: 30
-
-      l3:
-        name: Spannung L3 V
-        type: num
-        goodwe_register: voltage_l3
-        goodwe_read_cycle: 30
-
-    current:
-      name: Strom A
-
-      l1:
-        name: Strom L1 A
-        type: num
-        goodwe_register: current_l1
-        goodwe_read_cycle: 5
-
-      l2:
-        name: Strom L2 A
-        type: num
-        goodwe_register: current_l2
-        goodwe_read_cycle: 5
-
-      l3:
-        name: Strom L3 A
-        type: num
-        goodwe_register: current_l3
-        goodwe_read_cycle: 5
-
-    charge_mode:
-      name: Lademodus (fast, pv, pv_battery)
-      type: str
-      goodwe_register: charge_mode
-      goodwe_read_cycle: 30
-      goodwe_write: true
-      goodwe_read_after_write: true
-
-    charging_switch:
-      name: Laden schalten (start, stop)
-      type: str
-      goodwe_register: charging_switch
-      goodwe_write: true
-      enforce_updates: true
-
-  battery_module:
-    # Werte eines Batteriemoduls; das Item, das das Struct nutzt, setzt _module (1 oder 2)
-    serial:
-      name_: 'Batteriemodul {..:_module} Seriennummer'
-      type: str
-      goodwe_register_: module{..:_module}_sn
-      goodwe_read_cycle: 30
-
-    soc:
-      name_: 'Batteriemodul {..:_module} Ladezustand %'
-      type: num
-      goodwe_register_: module{..:_module}_soc
-      goodwe_read_cycle: 30
-      database: true
-
-    soh:
-      name_: 'Batteriemodul {..:_module} Gesundheit %'
-      type: num
-      goodwe_register_: module{..:_module}_soh
-      goodwe_read_cycle: 60
-      database: true
-
-    power:
-      name_: 'Batteriemodul {..:_module} Leistung W'
-      type: num
-      goodwe_register_: module{..:_module}_power
-      goodwe_read_cycle: 10
-      database: true
-
-    voltage:
-      name_: 'Batteriemodul {..:_module} Spannung V'
-      type: num
-      goodwe_register_: module{..:_module}_voltage
-      goodwe_read_cycle: 30
-      database: true
-
-    cells_in_series:
-      name_: 'Batteriemodul {..:_module} Zellen in Reihe'
-      type: num
-      goodwe_register_: module{..:_module}_cells_in_series
-      goodwe_read_cycle: 30
-
-    cell_voltage_max:
-      name_: 'Batteriemodul {..:_module} Höchste Zellspannung mV'
-      type: num
-      goodwe_register_: module{..:_module}_maximum_cell_voltage
-      goodwe_read_cycle: 30
-
-    cell_voltage_min:
-      name_: 'Batteriemodul {..:_module} Niedrigste Zellspannung mV'
-      type: num
-      goodwe_register_: module{..:_module}_minimum_cell_voltage
-      goodwe_read_cycle: 30
-
-    cell_temperature_max:
-      name_: 'Batteriemodul {..:_module} Höchste Zelltemperatur °C'
-      type: num
-      goodwe_register_: module{..:_module}_maximum_cell_temperature
-      goodwe_read_cycle: 30
-
-    cell_temperature_min:
-      name_: 'Batteriemodul {..:_module} Niedrigste Zelltemperatur °C'
-      type: num
-      goodwe_register_: module{..:_module}_minimum_cell_temperature
-      goodwe_read_cycle: 30
-
-    energy_charged:
-      name_: 'Batteriemodul {..:_module} Geladene Energie kWh'
-      type: num
-      goodwe_register_: module{..:_module}_energy_charged
-      database: true
-      goodwe_read_cycle: 60
-
-    energy_discharged:
-      name_: 'Batteriemodul {..:_module} Entladene Energie kWh'
-      type: num
-      goodwe_register_: module{..:_module}_energy_discharged
-      database: true
-      goodwe_read_cycle: 60
-
-  power_flow:
-    energy_load_total:
-      name_: 'Batteriemodul {..:_module} Gesamtenergieverbrauch kWh'
-      type: num
-      goodwe_register: energy_load_total
-      goodwe_read_cycle: 30
-      database: true
-
-    energy_load_day:
-      name_: 'Batteriemodul {..:_module} Tagesenergieverbrauch kWh'
-      type: num
-      goodwe_register: energy_load_day
-      goodwe_read_cycle: 30 
-      database: true
-
-    pv_energy_total:
-      name_: 'Batteriemodul {..:_module} Gesamtenergieertrag PV kWh'
-      type: num
-      goodwe_register: pv_energy_total
-      goodwe_read_cycle: 30
-      database: true
-
-    pv_energy_day:
-      name_: 'Batteriemodul {..:_module} Tagesenergieertrag PV kWh'
-      type: num
-      goodwe_register: pv_energy_day
-      goodwe_read_cycle: 30
-
-    energy_sell_total:
-      name_: 'Batteriemodul {..:_module} Gesamtenergieexport kWh'
-      type: num
-      goodwe_register: active_energy_sell_total
-      goodwe_read_cycle: 30
-      database: true
-
-    energy_sell_day:
-      name_: 'Batteriemodul {..:_module} Tagesenergieexport kWh'
-      type: num
-      goodwe_register: energy_sell_day
-      goodwe_read_cycle: 60
-
-    energy_buy_total:
-      type: num
-      goodwe_register: active_energy_buy_total
-      goodwe_read_cycle: 60
-      database: true
-
-    energy_buy_day:
-      type: num
-      goodwe_register: energy_buy_day
-      goodwe_read_cycle: 30
-
-    energy_battery_charge_total:
-      name_: 'Batteriemodul {..:_module} Gesamtenergie Batterieladung kWh'
-      type: num
-      goodwe_register: energy_battery_charge
-      goodwe_read_cycle: 30
-      database: true
-
-    energy_battery_charge_day:
-      name_: 'Batteriemodul {..:_module} Tagesenergie Batterieladung kWh'
-      type: num
-      goodwe_register: energy_charge_day
-      goodwe_read_cycle: 30
-
-    energy_battery_discharge_total:
-      name_: 'Batteriemodul {..:_module} Gesamtenergie Batterieentladung kWh'
-      type: num
-      goodwe_register: energy_battery_discharge
-      goodwe_read_cycle: 30
-      database: true
-
-    energy_battery_discharge_day:
-      name_: 'Batteriemodul {..:_module} Tagesenergie Batterieentladung kWh'
-      type: num
-      goodwe_register: energy_discharge_day
-      goodwe_read_cycle: 30
-
-    self_sufficiency: 
-      name_: 'Batteriemodul {..:_module} Autarkiegrad %'
-      type: num
-      eval: round((1 - (sh...energy_buy_total() or 0) / sh...energy_load_total()) * 100, 1) if sh...energy_load_total() else None
-      eval_trigger:
-       - ..energy_load_total
-       - ..energy_buy_total
-
-    self_consumption:
-      name_: 'Batteriemodul {..:_module} Eigenverbrauchsquote %'
-      type: num
-      eval: round((sh...pv_energy_total() - (sh...energy_sell_total() or 0)) / sh...pv_energy_total() * 100, 1) if sh...pv_energy_total() else None
-      eval_trigger:
-       - ..pv_energy_total
-       - ..energy_sell_total
-
-  inverter:
-    systeminformation:
-      model:
-        type: str
-        goodwe_register: model_name
-        goodwe_read_cycle: 30
-
-      inverter_serial:
-        type: str
-        goodwe_register: inverter_sn
-        goodwe_read_cycle: 30
-
-      battery_serial:
-        type: str
-        goodwe_register: battery_sn
-        goodwe_read_cycle: 30
-
-      clock:
-        type: str
-        goodwe_register: inverter_clock
-        goodwe_read_cycle: 30
-
-      mode:
-        type: str
-        goodwe_register: work_mode
-        goodwe_read_cycle: 30
-
-      status:
-        type: str
-        goodwe_register: grid_mode
-        goodwe_read_cycle: 30
-
-      rate_power:
-        type: num
-        goodwe_register: rate_power
-        goodwe_read_cycle: 30
-
-      operation_hours_total:
-        name: Betriebsstunden Gesamt h
-        type: num
-        goodwe_register: operation_hours_total
-        goodwe_read_cycle: 30
-
-    ac_power:
-      total_inverter_power:
-        type: num
-        goodwe_register: total_inverter_power
-        goodwe_read_cycle: 5
-
-      ac_active_power:
-        type: num
-        goodwe_register: ac_active_power
-        goodwe_read_cycle: 5
-
-      ac_reactive_power:
-        type: num
-        goodwe_register: ac_reactive_power
-        goodwe_read_cycle: 5
-
-      ac_apparent_power:
-        type: num
-        goodwe_register: ac_apparent_power
-        goodwe_read_cycle: 5
-
-      meter_total_active_power:
-        type: num
-        goodwe_register: meter_total_active_power
-        goodwe_read_cycle: 5
-
-      meter_total_reactive_power:
-        type: num
-        goodwe_register: meter_total_reactive_power
-        goodwe_read_cycle: 5
-
-      meter_total_apparent_power:
-        type: num
-        goodwe_register: meter_total_apparent_power
-        goodwe_read_cycle: 5
-
-      meter_frequency:
-        type: num
-        goodwe_register: meter_frequency
-        goodwe_read_cycle: 30
-
-      total_load_power:
-        type: num
-        goodwe_register: total_load_power
-        goodwe_read_cycle: 5
-
-      total_back_up_load_power:
-        type: num
-        goodwe_register: total_back_up_load_power
-        goodwe_read_cycle: 5
-
-      inverter_voltage:
-        l1_phase_inverter_voltage:
-          type: num
-          goodwe_register: l1_phase_inverter_voltage
-          goodwe_read_cycle: 30
-
-        l2_phase_inverter_voltage:
-          type: num
-          goodwe_register: l2_phase_inverter_voltage
-          goodwe_read_cycle: 30
-
-        l3_phase_inverter_voltage:
-          type: num
-          goodwe_register: l3_phase_inverter_voltage
-          goodwe_read_cycle: 30
-
-      inverter_current:
-        l1_phase_inverter_current:
-          type: num
-          goodwe_register: l1_phase_inverter_current
-          goodwe_read_cycle: 30
-
-        l2_phase_inverter_current:
-          type: num
-          goodwe_register: l2_phase_inverter_current
-          goodwe_read_cycle: 30
-
-        l3_phase_inverter_current:
-          type: num
-          goodwe_register: l3_phase_inverter_current
-          goodwe_read_cycle: 30
-
-      inverter_frequency:
-        l1_phase_inverter_frequency:
-          type: num
-          goodwe_register: l1_phase_inverter_frequency
-          goodwe_read_cycle: 30
-
-        l2_phase_inverter_frequency:
-          type: num
-          goodwe_register: l2_phase_inverter_frequency
-          goodwe_read_cycle: 30
-
-        l3_phase_inverter_frequency:
-          type: num
-          goodwe_register: l3_phase_inverter_frequency
-          goodwe_read_cycle: 30
-
-      inverter_power:
-        l1_phase_inverter_power:
-          type: num
-          goodwe_register: l1_phase_inverter_power
-          goodwe_read_cycle: 30
-
-        l2_phase_inverter_power:
-          type: num
-          goodwe_register: l2_phase_inverter_power
-          goodwe_read_cycle: 30
-
-        l3_phase_inverter_power:
-          type: num
-          goodwe_register: l3_phase_inverter_power
-          goodwe_read_cycle: 30
-
-      battery:
-        battery_total_charge: 
-          type: num
-          goodwe_register: battery_charge_total
-          goodwe_read_cycle: 30
-        battery_total_discharge_energy:
-          type: num
-          goodwe_register: battery_discharge_energy_total
-          goodwe_read_cycle: 30
-
-    dc_power:
-      pv_total_power:
-        type: num
-        goodwe_register: pv_total_power
-        goodwe_read_cycle: 30
-
-#       pv_energy_day:
-#         type: num
-#         goodwe_register: pv_energy_day
-#         goodwe_read_cycle: 30
-
-#       pv_energy_total:
-#         type: num
-#         goodwe_register: pv_energy_total
-#         goodwe_read_cycle: 30
-
-      pv1:
-        pv1_voltage:
-          type: num
-          goodwe_register: pv1_voltage
-          goodwe_read_cycle: 30
-
-        pv1_current:
-          type: num
-          goodwe_register: pv1_current
-          goodwe_read_cycle: 30
-
-        pv1_power:
-          type: num
-          goodwe_register: pv1_power
-          goodwe_read_cycle: 30
-
-      pv2:
-        pv2_voltage:
-          type: num
-          goodwe_register: pv2_voltage
-          goodwe_read_cycle: 30
-
-        pv2_current:
-          type: num
-          goodwe_register: pv2_current
-          goodwe_read_cycle: 30
-
-        pv2_power:
-          type: num
-          goodwe_register: pv2_power
-          goodwe_read_cycle: 30
-
-      pv3:
-        pv3_voltage:
-          type: num
-          goodwe_register: pv3_voltage
-          goodwe_read_cycle: 30
-
-        pv3_current:
-          type: num
-          goodwe_register: pv3_current
-          goodwe_read_cycle: 30
-
-        pv3_power:
-          type: num
-          goodwe_register: pv3_power
-          goodwe_read_cycle: 30
-
-      pv4:
-        pv4_voltage:
-          type: num
-          goodwe_register: pv4_voltage
-          goodwe_read_cycle: 30
-
-        pv4_current:
-          type: num
-          goodwe_register: pv4_current
-          goodwe_read_cycle: 30
-
-        pv4_power:
-          type: num
-          goodwe_register: pv4_power
-          goodwe_read_cycle: 30
-
-    battery:
-      battery1_mode:
-        type: str
-        goodwe_register: battery1_mode
-        goodwe_read_cycle: 30
-
-      soc:
-        type: num
-        goodwe_register: soc
-        goodwe_read_cycle: 30
-
-      soh:
-        type: num
-        goodwe_register: bms_soh
-        goodwe_read_cycle: 30
-
-    diagnose:
-      air_temperature:
-        type: num
-        goodwe_register: air_temperature
-        goodwe_read_cycle: 30
-
-      model_temperature:
-        type: num
-        goodwe_register: model_temperature
-        goodwe_read_cycle: 30
-
-      heatsink_temperature:
-        type: num
-        goodwe_register: heatsink_temperature
-        goodwe_read_cycle: 30
-
-      iso_value:
-        type: num
-        goodwe_register: iso_value
-        goodwe_read_cycle: 30
-
-      warning_code:
-        type: num
-        goodwe_register: warning_code
-        goodwe_read_cycle: 30
-
-      error_message:
-        type: list
-        goodwe_register: error_message
-        goodwe_read_cycle: 30
-
-      diagnosis_status_low:
-        type: list
-        goodwe_register: diagnosis_status_low
-        goodwe_read_cycle: 30
+    anlage:
+        leistung:
+            pv:
+                name: PV-Leistung W
+                type: num
+                goodwe_register: pv_total_power
+                goodwe_read_cycle: 30
+            batterie:
+                name: Batterieleistung W
+                type: num
+                goodwe_register: battery1_power
+                goodwe_read_cycle: 5
+            netz:
+                name: Leistung am Zähler W
+                type: num
+                goodwe_register: meter_total_active_power
+                goodwe_read_cycle: 5
+            last:
+                name: Verbrauch W
+                type: num
+                goodwe_register: total_load_power
+                goodwe_read_cycle: 5
+            soc:
+                name: Ladezustand Batterie %
+                type: num
+                goodwe_register: soc
+                goodwe_read_cycle: 30
+        heute:
+            erzeugung:
+                name: PV-Ertrag heute kWh
+                type: num
+                goodwe_register: pv_energy_day
+                goodwe_read_cycle: 30
+            verbrauch:
+                name: Verbrauch heute kWh
+                type: num
+                goodwe_register: energy_load_day
+                goodwe_read_cycle: 30
+            bezug:
+                name: Netzbezug heute kWh
+                type: num
+                goodwe_register: energy_buy_day
+                goodwe_read_cycle: 30
+            bezug_berechnet:
+                name: Netzbezug heute berechnet kWh
+                type: num
+                eval: round(sh...verbrauch() - sh...wr_abgabe() + sh...bezug(), 1)
+                eval_trigger:
+                    - ..verbrauch
+                    - ..wr_abgabe
+                    - ..bezug
+            batterie_ladung:
+                name: Batterieladung heute kWh
+                type: num
+                goodwe_register: energy_charge_day
+                goodwe_read_cycle: 30
+            batterie_entladung:
+                name: Batterieentladung heute kWh
+                type: num
+                goodwe_register: energy_discharge_day
+                goodwe_read_cycle: 30
+            wr_abgabe:
+                name: AC-Abgabe Wechselrichter heute kWh
+                type: num
+                goodwe_register: energy_sell_day
+                goodwe_read_cycle: 60
+        gesamt:
+            erzeugung:
+                name: PV-Ertrag gesamt kWh
+                type: num
+                goodwe_register: pv_energy_total
+                goodwe_read_cycle: 30
+            verbrauch:
+                name: Verbrauch gesamt kWh
+                type: num
+                goodwe_register: energy_load_total
+                goodwe_read_cycle: 30
+            einspeisung:
+                name: Einspeisung gesamt kWh
+                type: num
+                goodwe_register: active_energy_sell_total
+                goodwe_read_cycle: 30
+            bezug:
+                name: Netzbezug gesamt kWh
+                type: num
+                goodwe_register: active_energy_buy_total
+                goodwe_read_cycle: 60
+            batterie_ladung:
+                name: Batterieladung gesamt kWh
+                type: num
+                goodwe_register: energy_battery_charge
+                goodwe_read_cycle: 30
+            batterie_entladung:
+                name: Batterieentladung gesamt kWh
+                type: num
+                goodwe_register: energy_battery_discharge
+                goodwe_read_cycle: 30
+            wr_abgabe:
+                name: AC-Abgabe Wechselrichter gesamt kWh
+                type: num
+                goodwe_register: inverter_energy_export_total
+                goodwe_read_cycle: 30
+        quoten:
+            autarkie:
+                name: Autarkiegrad %
+                type: num
+                eval: round((1 - (sh....gesamt.bezug() or 0) / sh....gesamt.verbrauch()) * 100, 1) if sh....gesamt.verbrauch() else None
+                eval_trigger:
+                    - '...gesamt.verbrauch'
+                    - '...gesamt.bezug'
+            eigenverbrauch:
+                name: Eigenverbrauchsquote %
+                type: num
+                eval: round((sh....gesamt.erzeugung() - (sh....gesamt.einspeisung() or 0)) / sh....gesamt.erzeugung() * 100, 1) if sh....gesamt.erzeugung() else None
+                eval_trigger:
+                    - '...gesamt.erzeugung'
+                    - '...gesamt.einspeisung'
+    wechselrichter:
+        info:
+            modell:
+                name: Modell
+                type: str
+                goodwe_register: model_name
+                goodwe_read_cycle: 30
+            seriennummer:
+                name: Seriennummer Wechselrichter
+                type: str
+                goodwe_register: inverter_sn
+                goodwe_read_cycle: 30
+            batterie_seriennummer:
+                name: Seriennummer Batterie
+                type: str
+                goodwe_register: battery_sn
+                goodwe_read_cycle: 30
+            uhrzeit:
+                name: Uhrzeit
+                type: str
+                goodwe_register: inverter_clock
+                goodwe_read_cycle: 30
+            betriebsart:
+                name: Betriebsart
+                type: str
+                goodwe_register: work_mode
+                goodwe_read_cycle: 30
+            netzstatus:
+                name: Netzstatus
+                type: str
+                goodwe_register: grid_mode
+                goodwe_read_cycle: 30
+            nennleistung:
+                name: Nennleistung
+                type: num
+                goodwe_register: rate_power
+                goodwe_read_cycle: 30
+            betriebsstunden:
+                name: Betriebsstunden Gesamt h
+                type: num
+                goodwe_register: operation_hours_total
+                goodwe_read_cycle: 30
+        ac:
+            leistung:
+                name: Leistung Wechselrichter W
+                type: num
+                goodwe_register: total_inverter_power
+                goodwe_read_cycle: 5
+            wirkleistung:
+                name: Wirkleistung W
+                type: num
+                goodwe_register: ac_active_power
+                goodwe_read_cycle: 5
+            blindleistung:
+                name: Blindleistung var
+                type: num
+                goodwe_register: ac_reactive_power
+                goodwe_read_cycle: 5
+            scheinleistung:
+                name: Scheinleistung VA
+                type: num
+                goodwe_register: ac_apparent_power
+                goodwe_read_cycle: 5
+            spannung_l1:
+                name: Phase 1 Spannung V
+                type: num
+                goodwe_register: l1_phase_inverter_voltage
+                goodwe_read_cycle: 30
+            spannung_l2:
+                name: Phase 2 Spannung V
+                type: num
+                goodwe_register: l2_phase_inverter_voltage
+                goodwe_read_cycle: 30
+            spannung_l3:
+                name: Phase 3 Spannung V
+                type: num
+                goodwe_register: l3_phase_inverter_voltage
+                goodwe_read_cycle: 30
+            strom_l1:
+                name: Phase 1 Strom A
+                type: num
+                goodwe_register: l1_phase_inverter_current
+                goodwe_read_cycle: 30
+            strom_l2:
+                name: Phase 2 Strom A
+                type: num
+                goodwe_register: l2_phase_inverter_current
+                goodwe_read_cycle: 30
+            strom_l3:
+                name: Phase 3 Strom A
+                type: num
+                goodwe_register: l3_phase_inverter_current
+                goodwe_read_cycle: 30
+            frequenz_l1:
+                name: Phase 1 Frequenz Hz
+                type: num
+                goodwe_register: l1_phase_inverter_frequency
+                goodwe_read_cycle: 30
+            frequenz_l2:
+                name: Phase 2 Frequenz Hz
+                type: num
+                goodwe_register: l2_phase_inverter_frequency
+                goodwe_read_cycle: 30
+            frequenz_l3:
+                name: Phase 3 Frequenz Hz
+                type: num
+                goodwe_register: l3_phase_inverter_frequency
+                goodwe_read_cycle: 30
+            leistung_l1:
+                name: Phase 1 Leistung W
+                type: num
+                goodwe_register: l1_phase_inverter_power
+                goodwe_read_cycle: 30
+            leistung_l2:
+                name: Phase 2 Leistung W
+                type: num
+                goodwe_register: l2_phase_inverter_power
+                goodwe_read_cycle: 30
+            leistung_l3:
+                name: Phase 3 Leistung W
+                type: num
+                goodwe_register: l3_phase_inverter_power
+                goodwe_read_cycle: 30
+        backup:
+            leistung:
+                name: Backup Leistung W
+                type: num
+                goodwe_register: total_back_up_load_power
+                goodwe_read_cycle: 5
+            leistung_l1:
+                name: Backup Phase 1 Leistung W
+                type: num
+                goodwe_register: l1_phase_load_power_of_back_up
+                goodwe_read_cycle: 5
+            leistung_l2:
+                name: Backup Phase 2 Leistung W
+                type: num
+                goodwe_register: l2_phase_load_power_of_back_up
+                goodwe_read_cycle: 5
+            leistung_l3:
+                name: Backup Phase 3 Leistung W
+                type: num
+                goodwe_register: l3_phase_load_power_of_back_up
+                goodwe_read_cycle: 5
+            spannung_l1:
+                name: Backup Phase 1 Spannung V
+                type: num
+                goodwe_register: l1_phase_load_voltage_on_back_up
+                goodwe_read_cycle: 30
+            spannung_l2:
+                name: Backup Phase 2 Spannung V
+                type: num
+                goodwe_register: l2_phase_load_voltage_of_back_up
+                goodwe_read_cycle: 30
+            spannung_l3:
+                name: Backup Phase 3 Spannung V
+                type: num
+                goodwe_register: l3_phase_load_voltage_of_back_up
+                goodwe_read_cycle: 30
+            strom_l1:
+                name: Backup Phase 1 Strom A
+                type: num
+                goodwe_register: l1_phase_load_current_of_back_up
+                goodwe_read_cycle: 30
+            strom_l2:
+                name: Backup Phase 2 Strom A
+                type: num
+                goodwe_register: l2_phase_load_current_of_back_up
+                goodwe_read_cycle: 30
+            strom_l3:
+                name: Backup Phase 3 Strom A
+                type: num
+                goodwe_register: l3_phase_load_current_of_back_up
+                goodwe_read_cycle: 30
+        pv1_leistung:
+            name: PV1 Leistung W
+            type: num
+            goodwe_register: pv1_power
+            goodwe_read_cycle: 30
+        pv1_spannung:
+            name: PV1 Spannung V
+            type: num
+            goodwe_register: pv1_voltage
+            goodwe_read_cycle: 30
+        pv1_strom:
+            name: PV1 Strom A
+            type: num
+            goodwe_register: pv1_current
+            goodwe_read_cycle: 30
+        pv2_leistung:
+            name: PV2 Leistung W
+            type: num
+            goodwe_register: pv2_power
+            goodwe_read_cycle: 30
+        pv2_spannung:
+            name: PV2 Spannung V
+            type: num
+            goodwe_register: pv2_voltage
+            goodwe_read_cycle: 30
+        pv2_strom:
+            name: PV2 Strom A
+            type: num
+            goodwe_register: pv2_current
+            goodwe_read_cycle: 30
+        pv3_leistung:
+            name: PV3 Leistung W
+            type: num
+            goodwe_register: pv3_power
+            goodwe_read_cycle: 30
+        pv3_spannung:
+            name: PV3 Spannung V
+            type: num
+            goodwe_register: pv3_voltage
+            goodwe_read_cycle: 30
+        pv3_strom:
+            name: PV3 Strom A
+            type: num
+            goodwe_register: pv3_current
+            goodwe_read_cycle: 30
+        pv4_leistung:
+            name: PV4 Leistung W
+            type: num
+            goodwe_register: pv4_power
+            goodwe_read_cycle: 30
+        pv4_spannung:
+            name: PV4 Spannung V
+            type: num
+            goodwe_register: pv4_voltage
+            goodwe_read_cycle: 30
+        pv4_strom:
+            name: PV4 Strom A
+            type: num
+            goodwe_register: pv4_current
+            goodwe_read_cycle: 30
+        diagnose:
+            temperatur_luft:
+                name: Lufttemperatur °C
+                type: num
+                goodwe_register: air_temperature
+                goodwe_read_cycle: 30
+            temperatur_modul:
+                name: Modultemperatur °C
+                type: num
+                goodwe_register: model_temperature
+                goodwe_read_cycle: 30
+            temperatur_kuehlkoerper:
+                name: Kühlkörpertemperatur °C
+                type: num
+                goodwe_register: heatsink_temperature
+                goodwe_read_cycle: 30
+            isolationswert:
+                name: Isolationswert
+                type: num
+                goodwe_register: iso_value
+                goodwe_read_cycle: 30
+            warncode:
+                name: Warncode
+                type: num
+                goodwe_register: warning_code
+                goodwe_read_cycle: 30
+            fehlermeldung:
+                name: Fehlermeldung
+                type: list
+                goodwe_register: error_message
+                goodwe_read_cycle: 30
+            diagnosestatus:
+                name: Diagnosestatus
+                type: list
+                goodwe_register: diagnosis_status_low
+                goodwe_read_cycle: 30
+    batterien:
+        betriebsart:
+            name: Betriebsart Batterie
+            type: str
+            goodwe_register: battery1_mode
+            goodwe_read_cycle: 30
+        soh:
+            name: Gesundheit Batterie %
+            type: num
+            goodwe_register: bms_soh
+            goodwe_read_cycle: 30
+        geladen_gesamt_bms:
+            name: Geladen gesamt laut BMS kWh
+            type: num
+            goodwe_register: battery_charge_total
+            goodwe_read_cycle: 30
+        entladen_gesamt_bms:
+            name: Entladen gesamt laut BMS kWh
+            type: num
+            goodwe_register: battery_discharge_energy_total
+            goodwe_read_cycle: 30
+    batterie_modul:
+        seriennummer:
+            name_: Batteriemodul {..:_module} Seriennummer
+            type: str
+            goodwe_register_: module{..:_module}_sn
+            goodwe_read_cycle: 30
+        soc:
+            name_: Batteriemodul {..:_module} Ladezustand %
+            type: num
+            goodwe_register_: module{..:_module}_soc
+            goodwe_read_cycle: 30
+            database: true
+        soh:
+            name_: Batteriemodul {..:_module} Gesundheit %
+            type: num
+            goodwe_register_: module{..:_module}_soh
+            goodwe_read_cycle: 60
+            database: true
+        leistung:
+            name_: Batteriemodul {..:_module} Leistung W
+            type: num
+            goodwe_register_: module{..:_module}_power
+            goodwe_read_cycle: 10
+            database: true
+        spannung:
+            name_: Batteriemodul {..:_module} Spannung V
+            type: num
+            goodwe_register_: module{..:_module}_voltage
+            goodwe_read_cycle: 30
+            database: true
+        zellen_in_reihe:
+            name_: Batteriemodul {..:_module} Zellen in Reihe
+            type: num
+            goodwe_register_: module{..:_module}_cells_in_series
+            goodwe_read_cycle: 30
+        zellspannung_max:
+            name_: Batteriemodul {..:_module} Höchste Zellspannung mV
+            type: num
+            goodwe_register_: module{..:_module}_maximum_cell_voltage
+            goodwe_read_cycle: 30
+        zellspannung_min:
+            name_: Batteriemodul {..:_module} Niedrigste Zellspannung mV
+            type: num
+            goodwe_register_: module{..:_module}_minimum_cell_voltage
+            goodwe_read_cycle: 30
+        temperatur_max:
+            name_: Batteriemodul {..:_module} Höchste Zelltemperatur °C
+            type: num
+            goodwe_register_: module{..:_module}_maximum_cell_temperature
+            goodwe_read_cycle: 30
+        temperatur_min:
+            name_: Batteriemodul {..:_module} Niedrigste Zelltemperatur °C
+            type: num
+            goodwe_register_: module{..:_module}_minimum_cell_temperature
+            goodwe_read_cycle: 30
+        geladen_gesamt:
+            name_: Batteriemodul {..:_module} Geladene Energie kWh
+            type: num
+            goodwe_register_: module{..:_module}_energy_charged
+            database: true
+            goodwe_read_cycle: 60
+        entladen_gesamt:
+            name_: Batteriemodul {..:_module} Entladene Energie kWh
+            type: num
+            goodwe_register_: module{..:_module}_energy_discharged
+            database: true
+            goodwe_read_cycle: 60
+    zaehler:
+        blindleistung:
+            name: Blindleistung am Zähler var
+            type: num
+            goodwe_register: meter_total_reactive_power
+            goodwe_read_cycle: 5
+        scheinleistung:
+            name: Scheinleistung am Zähler VA
+            type: num
+            goodwe_register: meter_total_apparent_power
+            goodwe_read_cycle: 5
+        frequenz:
+            name: Netzfrequenz Hz
+            type: num
+            goodwe_register: meter_frequency
+            goodwe_read_cycle: 30
+    wallbox:
+        seriennummer:
+            name: Seriennummer
+            type: str
+            goodwe_register: sn
+        status:
+            name: Status
+            type: str
+            goodwe_register: status
+            goodwe_read_cycle: 5
+        fahrzeug:
+            name: Fahrzeugverbindung
+            type: str
+            goodwe_register: car_connection
+            goodwe_read_cycle: 5
+        startart:
+            name: Startart
+            type: str
+            goodwe_register: start_mode
+            goodwe_read_cycle: 30
+        ladeleistung:
+            name: Ladeleistung kW
+            type: num
+            goodwe_register: charging_power
+            goodwe_read_cycle: 5
+            database: true
+        energie_ladevorgang:
+            name: Energie Ladevorgang kWh
+            type: num
+            goodwe_register: session_energy
+            goodwe_read_cycle: 30
+            database: true
+        dauer_ladevorgang:
+            name: Dauer Ladevorgang s
+            type: num
+            goodwe_register: charge_duration
+            goodwe_read_cycle: 30
+        energie_gesamt:
+            name: Geladene Energie gesamt kWh
+            type: num
+            goodwe_register: energy_total
+            goodwe_read_cycle: 60
+            database: true
+        lademodus:
+            name: Lademodus (fast, pv, pv_battery)
+            type: str
+            goodwe_register: charge_mode
+            goodwe_read_cycle: 30
+            goodwe_write: true
+            goodwe_read_after_write: true
+        laden_schalten:
+            name: Laden schalten (start, stop)
+            type: str
+            goodwe_register: charging_switch
+            goodwe_write: true
+            enforce_updates: true
+        spannung_l1:
+            name: Spannung L1 V
+            type: num
+            goodwe_register: voltage_l1
+            goodwe_read_cycle: 30
+        spannung_l2:
+            name: Spannung L2 V
+            type: num
+            goodwe_register: voltage_l2
+            goodwe_read_cycle: 30
+        spannung_l3:
+            name: Spannung L3 V
+            type: num
+            goodwe_register: voltage_l3
+            goodwe_read_cycle: 30
+        strom_l1:
+            name: Strom L1 A
+            type: num
+            goodwe_register: current_l1
+            goodwe_read_cycle: 5
+        strom_l2:
+            name: Strom L2 A
+            type: num
+            goodwe_register: current_l2
+            goodwe_read_cycle: 5
+        strom_l3:
+            name: Strom L3 A
+            type: num
+            goodwe_register: current_l3
+            goodwe_read_cycle: 5
 
 
 logic_parameters: NONE

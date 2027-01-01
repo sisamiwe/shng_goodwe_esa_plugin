@@ -115,7 +115,8 @@ der Instanzname angehängt, z.B. ``goodwe_register@dach``.
             # nach dem Schreiben zur Kontrolle zurücklesen
             goodwe_read_after_write: True
 
-Die Structs ``goodwe.inverter`` und ``goodwe.power_flow`` enthalten fertige Item-Bäume für den Wechselrichter.
+Fertige Item-Bäume enthalten die Structs ``priv_goodwe.anlage`` (Leistungen, Energie, Quoten),
+``priv_goodwe.wechselrichter``, ``priv_goodwe.batterien``, ``priv_goodwe.zaehler`` und ``priv_goodwe.wallbox``.
 
 
 Schreiben
@@ -140,7 +141,7 @@ Für zwei Batteriemodule gibt es eigene Register ``module1_...`` und ``module2_.
 ``cells_in_series``, ``soh``, ``soc``, ``voltage``, ``power``, ``maximum_cell_voltage``, ``minimum_cell_voltage``,
 ``maximum_cell_temperature``, ``minimum_cell_temperature``, ``energy_charged`` und ``energy_discharged``.
 
-Das Struct ``battery_module`` enthält die Items eines Moduls. Das Item, das es nutzt, nennt mit
+Das Struct ``batterie_modul`` enthält die Items eines Moduls. Das Item, das es nutzt, nennt mit
 ``_module`` das Modul. SmartHomeNG setzt die Nummer beim Laden in Registernamen und Item-Namen ein:
 aus ``goodwe_register_: module{..:_module}_soc`` wird ``goodwe_register: module1_soc``.
 
@@ -149,25 +150,25 @@ aus ``goodwe_register_: module{..:_module}_soc`` wird ``goodwe_register: module1
     batterie:
 
         modul1:
-            struct: goodwe.battery_module
+            struct: priv_goodwe.batterie_modul
             _module: 1
 
         modul2:
-            struct: goodwe.battery_module
+            struct: priv_goodwe.batterie_modul
             _module: 2
 
 ``power`` ist beim Laden negativ. Die Summe beider Module lag im Vergleich etwa 10 % über der
-Batterieleistung, die der Wechselrichter meldet. Tageswerte je Modul gibt es nicht; sie lassen sich aus
-``energy_charged`` und ``energy_discharged`` bilden, z.B. mit dem Plugin ``db_addon``:
+Batterieleistung, die der Wechselrichter meldet. Tageswerte je Modul gibt es nicht; sie lassen sich aus den Items
+``geladen_gesamt`` und ``entladen_gesamt`` bilden, z.B. mit dem Plugin ``db_addon``:
 
 .. code-block:: yaml
 
     modul1:
-        struct: goodwe.battery_module
+        struct: priv_goodwe.batterie_modul
         _module: 1
 
-        energy_charged:
-            today:
+        geladen_gesamt:
+            heute:
                 type: num
                 db_addon_fct: verbrauch_heute
 
